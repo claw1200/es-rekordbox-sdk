@@ -1,6 +1,6 @@
 use rb_library::fixture::{self, Rows};
 use rb_library::write::AUTO_CUE_COMMENT;
-use rb_library::{AutoCue, Error, Guard, Library};
+use rb_library::{AutoCue, CueSort, Error, Guard, Library};
 use tempfile::TempDir;
 
 fn scene() -> (TempDir, Library) {
@@ -136,4 +136,18 @@ fn automatic_cues_replace_only_earlier_automatic_cues_of_their_sort() {
         .collect();
     assert_eq!(marked.len(), 2);
     assert!(marked.contains(&(0, 5000)) && marked.contains(&(2, 4000)));
+}
+
+#[test]
+fn clearing_one_sort_of_cue_leaves_the_other() {
+    let (_dir, mut lib) = scene();
+    lib.write(|tx| tx.set_hot_cue("1", 1, 100, None)).unwrap();
+    lib.write(|tx| tx.set_hot_cue("1", 9, 300, None)).unwrap();
+    lib.write(|tx| tx.add_memory_cue("1", 200, None)).unwrap();
+    lib.write(|tx| tx.add_memory_cue("1", 400, Some(800))).unwrap();
+
+    lib.write(|tx| tx.clear_cues("1", CueSort::Hot)).unwrap();
+    assert_eq!(cues(&lib), [(0, 200), (0, 400)]);
+    lib.write(|tx| tx.clear_cues("1", CueSort::Memory)).unwrap();
+    assert!(cues(&lib).is_empty());
 }

@@ -25,6 +25,13 @@ const MEMORY_KIND: i64 = 0;
 /// DJ's own.
 pub const AUTO_CUE_COMMENT: &str = "Auto cue";
 
+/// The cues of one sort a track holds: memory cues and loops, or hot cues.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CueSort {
+    Memory,
+    Hot,
+}
+
 /// A cue to place automatically: a memory cue when `kind` is 0, otherwise the hot cue in that slot.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AutoCue {
@@ -1040,6 +1047,20 @@ impl Tx<'_> {
                 let id = self.insert_cue(content_id, uuid.as_deref(), cue.kind, msec)?;
                 self.tx.execute("UPDATE djmdCue SET Comment = ?1 WHERE ID = ?2", params![AUTO_CUE_COMMENT, id])?;
             }
+        }
+        Ok(())
+    }
+
+    pub fn clear_cues(&mut self, content_id: &str, sort: CueSort) -> Result<()> {
+        let kinds = match sort {
+            CueSort::Memory => MEMORY_KIND.to_string(),
+            CueSort::Hot => HOT_SLOTS.map(|slot| slot.to_string()).join(", "),
+        };
+        let removed = self
+            .tx
+            .execute(&format!("DELETE FROM djmdCue WHERE ContentID = ?1 AND Kind IN ({kinds})"), [content_id])?;
+        if removed > 0 {
+            self.touched = true;
         }
         Ok(())
     }
