@@ -1,5 +1,6 @@
 use rb_library::fixture::{self, Rows};
-use rb_library::{Error, Guard, Library};
+use rb_library::write::AUTO_CUE_COMMENT;
+use rb_library::{AutoCue, Error, Guard, Library};
 use tempfile::TempDir;
 
 fn scene() -> (TempDir, Library) {
@@ -109,4 +110,30 @@ fn memory_loops_are_added_once_per_range_beside_a_cue_at_their_start() {
     }
     lib.write(|tx| tx.add_memory_cue("1", 2500, Some(6500))).unwrap();
     assert_eq!(ranges(&lib), [(0, 2500, Some(-1)), (0, 2500, Some(4500)), (0, 2500, Some(6500))]);
+}
+
+fn auto(kind: i64, msec: i64) -> AutoCue {
+    AutoCue { kind, msec }
+}
+
+#[test]
+fn automatic_cues_replace_only_earlier_automatic_cues_of_their_sort() {
+    let (_dir, mut lib) = scene();
+    lib.write(|tx| tx.add_memory_cue("1", 1000, None)).unwrap();
+    lib.write(|tx| tx.set_hot_cue("1", 1, 500, None)).unwrap();
+    lib.write(|tx| tx.replace_auto_cues("1", false, &[auto(0, 1000), auto(0, 2000), auto(0, 3000)])).unwrap();
+    lib.write(|tx| tx.replace_auto_cues("1", true, &[auto(1, 4000), auto(2, 4000)])).unwrap();
+    assert_eq!(cues(&lib), [(0, 1000), (0, 2000), (0, 3000), (1, 500), (2, 4000)]);
+
+    lib.write(|tx| tx.replace_auto_cues("1", false, &[auto(0, 5000)])).unwrap();
+    assert_eq!(cues(&lib), [(0, 1000), (0, 5000), (1, 500), (2, 4000)]);
+    let marked: Vec<(i64, i64)> = lib
+        .cues("1")
+        .unwrap()
+        .into_iter()
+        .filter(|cue| cue.comment == AUTO_CUE_COMMENT)
+        .map(|cue| (cue.kind, cue.start_ms))
+        .collect();
+    assert_eq!(marked.len(), 2);
+    assert!(marked.contains(&(0, 5000)) && marked.contains(&(2, 4000)));
 }

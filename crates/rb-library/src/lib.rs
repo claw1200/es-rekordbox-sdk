@@ -22,8 +22,8 @@ use tempfile::TempDir;
 
 pub use read::{Cue, HistoryNode, PlaylistKind, PlaylistNode, TagNode, Track, TrackFiles};
 pub use write::{
-    AnalysisWrite, ConversionTarget, Converted, CueMove, DeviceData, FileFacts, NewCue, NewTrack, Removed, Stream,
-    TrackEdit, Tx,
+    AnalysisWrite, AutoCue, ConversionTarget, Converted, CueMove, DeviceData, FileFacts, NewCue, NewTrack, Removed,
+    Stream, TrackEdit, Tx,
 };
 
 #[derive(Debug, thiserror::Error)]

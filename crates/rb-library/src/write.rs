@@ -20,6 +20,17 @@ const TODAY: &str = "strftime('%Y-%m-%d','now','localtime')";
 const HOT_SLOTS: [i64; 8] = [1, 2, 3, 5, 6, 7, 8, 9];
 const CUE_PALETTE_SIZE: i64 = 62;
 const CUE_FRAMES_PER_SECOND: i64 = 150;
+const MEMORY_KIND: i64 = 0;
+/// The comment on cues placed automatically, so a later run can replace them without touching the
+/// DJ's own.
+pub const AUTO_CUE_COMMENT: &str = "Auto cue";
+
+/// A cue to place automatically: a memory cue when `kind` is 0, otherwise the hot cue in that slot.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AutoCue {
+    pub kind: i64,
+    pub msec: i64,
+}
 
 fn clamp_msec(msec: i64, length_seconds: i64) -> i64 {
     let msec = msec.max(0);
@@ -999,6 +1010,35 @@ impl Tx<'_> {
             let id = self.insert_cue(content_id, uuid.as_deref(), 0, msec)?;
             if let Some(end) = end {
                 self.set_cue_out(&id, end)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Replace a track's automatic memory cues, or its automatic hot cues, with `cues`, marked as
+    /// automatic. The DJ's own cues stay: no hot cue takes a pad they have filled, and no memory
+    /// cue goes where they already have one.
+    pub fn replace_auto_cues(&mut self, content_id: &str, hot: bool, cues: &[AutoCue]) -> Result<()> {
+        let (uuid, length) = self.cue_context(content_id)?;
+        let sort = if hot { "Kind <> ?3" } else { "Kind = ?3" };
+        self.tx.execute(
+            &format!("DELETE FROM djmdCue WHERE ContentID = ?1 AND Comment = ?2 AND {sort} AND rb_local_deleted = 0"),
+            params![content_id, AUTO_CUE_COMMENT, MEMORY_KIND],
+        )?;
+        for cue in cues.iter().filter(|cue| (cue.kind != MEMORY_KIND) == hot) {
+            if hot && !HOT_SLOTS.contains(&cue.kind) {
+                return Err(Error::Refused(format!("not a hot cue slot: {}", cue.kind)));
+            }
+            let msec = clamp_msec(cue.msec, length);
+            let present: i64 = self.tx.query_row(
+                "SELECT count(*) FROM djmdCue WHERE ContentID = ?1 AND Kind = ?2 AND rb_local_deleted = 0 \
+                 AND (?2 <> 0 OR InMsec = ?3)",
+                params![content_id, cue.kind, msec],
+                |row| row.get(0),
+            )?;
+            if present == 0 {
+                let id = self.insert_cue(content_id, uuid.as_deref(), cue.kind, msec)?;
+                self.tx.execute("UPDATE djmdCue SET Comment = ?1 WHERE ID = ?2", params![AUTO_CUE_COMMENT, id])?;
             }
         }
         Ok(())
