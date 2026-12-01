@@ -120,7 +120,7 @@ fn three_destinations_share_one_conversion_and_warm_syncs_do_not_probe() {
     let cache_dir = tempfile::tempdir().unwrap();
     let cache = rbl_export::cache::PreparationCache::new(cache_dir.path().to_owned());
     let mut audio = track(source.path(), 1);
-    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../rbl-audio/tests/fixtures/stereo-96k.flac");
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../rb-audio/tests/fixtures/stereo-96k.flac");
     let flac = source.path().join("source.flac"); std::fs::copy(fixture, &flac).unwrap();
     audio.source_path = flac; audio.sample_rate = 96_000; audio.duration_sec = 2;
     let base = audio.analysis_source.as_ref().unwrap();
@@ -260,14 +260,14 @@ fn changed_audio_does_not_keep_analysis_for_the_previous_contents() {
 #[test]
 fn compatibility_profiles_are_independent_and_corrupt_cache_outputs_are_reprepared() {
     let source = tempfile::tempdir().unwrap(); let cache = rbl_export::cache::PreparationCache::new(source.path().join("cache"));
-    let input = Path::new(env!("CARGO_MANIFEST_DIR")).join("../rbl-audio/tests/fixtures/stereo-96k.flac");
-    for format in [rbl_audio::compatibility::Format::Wav, rbl_audio::compatibility::Format::Aiff, rbl_audio::compatibility::Format::Mp3] {
+    let input = Path::new(env!("CARGO_MANIFEST_DIR")).join("../rb-audio/tests/fixtures/stereo-96k.flac");
+    for format in [rb_audio::compatibility::Format::Wav, rb_audio::compatibility::Format::Aiff, rb_audio::compatibility::Format::Mp3] {
         let (path, size, reused) = cache.converted(&input, format, &mut |_, _| {}, &|| false).unwrap();
-        assert!(!reused); assert!(size > 0); assert!(!rbl_audio::compatibility::needs_conversion(&path).unwrap());
+        assert!(!reused); assert!(size > 0); assert!(!rb_audio::compatibility::needs_conversion(&path).unwrap());
         assert_eq!(cache.converted_size(&input, format), Some(size));
         std::fs::write(&path, b"corrupt").unwrap();
         let repaired = cache.converted(&input, format, &mut |_, _| {}, &|| false).unwrap();
-        assert!(!repaired.2); assert!(!rbl_audio::compatibility::needs_conversion(&repaired.0).unwrap());
+        assert!(!repaired.2); assert!(!rb_audio::compatibility::needs_conversion(&repaired.0).unwrap());
     }
 }
 

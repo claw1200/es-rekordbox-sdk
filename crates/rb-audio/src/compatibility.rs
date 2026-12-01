@@ -1,4 +1,11 @@
 //! Streaming export conversion. No source file is opened for writing.
+#![allow(
+    clippy::cast_precision_loss,
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    clippy::cast_possible_wrap,
+    reason = "sample counts and durations convert between usize and f64 throughout decoding"
+)]
 use crate::{AudioError, Result};
 use rubato::{FftFixedIn, Resampler};
 use std::fs::File;
@@ -407,6 +414,11 @@ mod tests {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/stereo-96k.flac")
     }
 
+    fn stereo_rate(path: &Path) -> (Option<u32>, Option<u32>) {
+        let made = inspect(path).unwrap();
+        (made.channels, made.sample_rate)
+    }
+
     #[test]
     fn flac_to_wav_preserves_stereo_and_duration_at_cd_rate() {
         let dir = tempfile::tempdir().unwrap();
@@ -453,15 +465,12 @@ mod tests {
         let dest = dir.path().join("converted.mp3");
         convert(&fixture(), &dest, Format::Mp3).unwrap();
         assert!(!needs_conversion(&dest).unwrap());
-        let audio = crate::decode_mono(&dest, None).unwrap();
-        assert_eq!(audio.sample_rate, RATE);
-        assert_eq!(audio.source_channels, 2);
-        assert!(audio.samples.iter().any(|s| s.abs() > 0.1));
+        assert_eq!(stereo_rate(&dest), (Some(2), Some(RATE)));
+        assert_eq!(crate::rekordbox_lead_frames(&dest), 1152, "rekordbox plays LAME's Info frame as a frame");
         let bytes = std::fs::read(dest).unwrap();
         // MPEG-1 Layer III bitrate index 14 is 320 kbps (first Info frame).
         assert_eq!(bytes[2] >> 4, 14);
         assert!(bytes.windows(4).any(|w| w == b"Info"));
-        assert!(audio.duration_secs() >= 0.25 && audio.duration_secs() < 0.35);
         let restored = dir.path().join("decoded.wav");
         convert(&dir.path().join("converted.mp3"), &restored, Format::Wav).unwrap();
         assert_eq!(
@@ -484,10 +493,7 @@ mod tests {
         assert_eq!(&bytes[20..28], &[0, 2, 0, 0, 43, 17, 0, 16]);
         assert_eq!(&bytes[28..38], &[0x40, 0x0e, 0xac, 0x44, 0, 0, 0, 0, 0, 0]);
         assert_eq!(&bytes[38..54], b"SSND\0\0\xacL\0\0\0\0\0\0\0\0");
-        let audio = crate::decode_mono(&dest, None).unwrap();
-        assert_eq!(audio.sample_rate, RATE);
-        assert_eq!(audio.source_channels, 2);
-        assert!(audio.samples.iter().any(|sample| sample.abs() > 0.1));
+        assert_eq!(stereo_rate(&dest), (Some(2), Some(RATE)));
     }
 
     #[test]

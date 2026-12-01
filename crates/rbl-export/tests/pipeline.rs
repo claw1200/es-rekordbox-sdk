@@ -8,6 +8,7 @@ mod common;
 use std::path::Path;
 
 const SR: u32 = 44_100;
+const CLICK_SECONDS: u16 = 20;
 
 /// Writes a 16-bit PCM WAV holding a click track at a known tempo.
 fn write_click_wav(path: &Path, bpm: f64, secs: f64) {
@@ -53,10 +54,9 @@ fn analyse_author_export_and_read_it_back() {
 
     // 1. A track with a tempo we know.
     let audio_path = src.path().join("click-128.wav");
-    write_click_wav(&audio_path, 128.0, 20.0);
+    write_click_wav(&audio_path, 128.0, f64::from(CLICK_SECONDS));
 
     // 2. The grid and waveform an analyser would find: a beat every 468.75 ms, loud on each click.
-    let audio = rbl_audio::decode_mono(&audio_path, None).unwrap();
     let beats: Vec<rb_anlz::Beat> = (0..40u16)
         .map(|index| rb_anlz::Beat {
             beat_number: index % 4 + 1,
@@ -88,7 +88,7 @@ fn analyse_author_export_and_read_it_back() {
         artist: "Test".into(),
         album: "Fixtures".into(),
         bpm_x100: 12800,
-        duration_sec: audio.duration_secs() as u16,
+        duration_sec: CLICK_SECONDS,
         analysis: vec![("DAT".into(), dat)],
         ..rbl_export::SourceTrack::default()
     };
@@ -126,7 +126,7 @@ fn a_track_that_cannot_be_decoded_does_not_break_the_pipeline() {
     let src = tempfile::tempdir().unwrap();
     let path = src.path().join("broken.wav");
     std::fs::write(&path, b"not audio").unwrap();
-    assert!(rbl_audio::decode_mono(&path, None).is_err());
+    assert!(rb_audio::compatibility::inspect(&path).is_err());
 
     // Exporting it still works: the file exists, so it is copied as-is.
     let dest = common::stick();

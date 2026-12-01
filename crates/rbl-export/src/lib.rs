@@ -916,11 +916,11 @@ pub fn export_full(
 #[serde(rename_all = "lowercase")]
 pub enum CompatibilityFormat { Wav, Aiff, Mp3 }
 impl CompatibilityFormat {
-    fn audio(self) -> rbl_audio::compatibility::Format {
+    fn audio(self) -> rb_audio::compatibility::Format {
         match self {
-            Self::Wav => rbl_audio::compatibility::Format::Wav,
-            Self::Aiff => rbl_audio::compatibility::Format::Aiff,
-            Self::Mp3 => rbl_audio::compatibility::Format::Mp3,
+            Self::Wav => rb_audio::compatibility::Format::Wav,
+            Self::Aiff => rb_audio::compatibility::Format::Aiff,
+            Self::Mp3 => rb_audio::compatibility::Format::Mp3,
         }
     }
 }
@@ -1231,7 +1231,7 @@ fn export_cancellable_inner(
         let conversion = match conversion {
             Some(target) => match match target {
                 Target::Builtin(_) => cache.map_or_else(
-                    || rbl_audio::compatibility::needs_conversion(&track.source_path).map_err(|e| std::io::Error::other(e.to_string()).into()),
+                    || rb_audio::compatibility::needs_conversion(&track.source_path).map_err(|e| std::io::Error::other(e.to_string()).into()),
                     |cache| cache.needs_conversion(&track.source_path),
                 ),
                 Target::External(converter) => converter.wants(&track.source_path).map_err(ExportError::from),
@@ -1476,7 +1476,7 @@ fn export_cancellable_inner(
         });
         if content_changed {
             hydrated.file_size = size;
-            let properties = cache.map_or_else(|| rbl_audio::compatibility::inspect(&track.source_path).map_err(|e| std::io::Error::other(e.to_string()).into()), |cache| cache.properties(&track.source_path));
+            let properties = cache.map_or_else(|| rb_audio::compatibility::inspect(&track.source_path).map_err(|e| std::io::Error::other(e.to_string()).into()), |cache| cache.properties(&track.source_path));
             if let Ok(properties) = properties {
                 if let Some(rate) = properties.sample_rate.filter(|r| *r > 0) {
                     hydrated.sample_rate = rate;
@@ -1707,8 +1707,8 @@ fn export_cancellable_inner(
             tempo_x100: track.bpm_x100,
             duration_sec: track.duration_sec,
             year: track.year,
-            bitrate: conversion_info.map_or_else(|| conversion.and_then(Target::builtin).map_or(track.bitrate, rbl_audio::compatibility::Format::bitrate), |made| made.bitrate),
-            sample_rate: conversion_info.map_or(if conversion.is_some() { rbl_audio::compatibility::RATE } else { track.sample_rate }, |made| made.sample_rate),
+            bitrate: conversion_info.map_or_else(|| conversion.and_then(Target::builtin).map_or(track.bitrate, rb_audio::compatibility::Format::bitrate), |made| made.bitrate),
+            sample_rate: conversion_info.map_or(if conversion.is_some() { rb_audio::compatibility::RATE } else { track.sample_rate }, |made| made.sample_rate),
             // The library's figure when it has one, as rekordbox writes it,
             // even where the file has since changed by a few bytes of tags.
             file_size: u32::try_from(
@@ -2082,7 +2082,7 @@ fn write_audio(
                     Err(e) => Err(std::io::Error::other(e.to_string())),
                 }
             } else {
-                rbl_audio::compatibility::convert_observed(&track.source_path, to, target, &mut |done, total| {
+                rb_audio::compatibility::convert_observed(&track.source_path, to, target, &mut |done, total| {
                     progress(&converting(report, done, total));
                     !cancelled()
                 }).map(transcoded).map_err(|e| std::io::Error::other(format!("{}: {e}", track.title)))
@@ -2248,7 +2248,7 @@ fn prepare_sources(
                 cache.needs_conversion(&track.source_path)?.then_some(target.audio())
             } else { None };
             if old.is_some() && !same_source { let _ = cache.properties(&track.source_path)?; }
-            let same_profile = old.is_some_and(|old| old.conversion == conversion.map_or("", rbl_audio::compatibility::Format::profile));
+            let same_profile = old.is_some_and(|old| old.conversion == conversion.map_or("", rb_audio::compatibility::Format::profile));
             if (same_source || source_contents_unchanged.contains(&track_key(track.id, &track.source_path.to_string_lossy()))) && same_profile { return Ok(None); }
             if let Some(target) = conversion {
                 let (path, _, _) = cache.converted(&track.source_path, target, &mut |done, total| {

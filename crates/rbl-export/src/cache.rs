@@ -14,7 +14,7 @@ struct Receipt {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct ProbeReceipt {
     source: incremental::FileRevision,
-    properties: rbl_audio::compatibility::AudioProperties,
+    properties: rb_audio::compatibility::AudioProperties,
     checksum: String,
 }
 
@@ -40,9 +40,9 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let cache = PreparationCache::new(dir.path().join("cache"));
         let source = dir.path().join("source.flac");
-        std::fs::copy(Path::new(env!("CARGO_MANIFEST_DIR")).join("../rbl-audio/tests/fixtures/stereo-96k.flac"), &source).unwrap();
-        let first = cache.converted(&source, rbl_audio::compatibility::Format::Mp3, &mut |_, _| {}, &|| false).unwrap();
-        let second = cache.converted(&source, rbl_audio::compatibility::Format::Mp3, &mut |_, _| {}, &|| false).unwrap();
+        std::fs::copy(Path::new(env!("CARGO_MANIFEST_DIR")).join("../rb-audio/tests/fixtures/stereo-96k.flac"), &source).unwrap();
+        let first = cache.converted(&source, rb_audio::compatibility::Format::Mp3, &mut |_, _| {}, &|| false).unwrap();
+        let second = cache.converted(&source, rb_audio::compatibility::Format::Mp3, &mut |_, _| {}, &|| false).unwrap();
         assert!(!first.2);
         assert!(second.2, "second conversion should reuse its receipt; source {:?}, output {:?}", incremental::revision(&source), incremental::copy_revision(&first.0));
     }
@@ -52,7 +52,7 @@ mod tests {
 pub struct PreparationCache {
     root: PathBuf,
     gates: Mutex<HashMap<String, Arc<Mutex<()>>>>,
-    probes: Mutex<HashMap<String, rbl_audio::compatibility::AudioProperties>>,
+    probes: Mutex<HashMap<String, rb_audio::compatibility::AudioProperties>>,
     hashes: Mutex<HashMap<String, u64>>,
     preparing: Mutex<usize>,
     ready: Condvar,
@@ -165,14 +165,14 @@ impl PreparationCache {
     }
 
     /// Exact completed output size for selection previews; never encodes.
-    pub fn converted_size(&self, source: &Path, target: rbl_audio::compatibility::Format) -> Option<u64> {
+    pub fn converted_size(&self, source: &Path, target: rb_audio::compatibility::Format) -> Option<u64> {
         let (key, source_revision) = Self::key(source, target.profile()).ok()?;
         let receipt: Receipt = serde_json::from_slice(&std::fs::read(self.root.join(format!("{key}.json"))).ok()?).ok()?;
         let path = self.root.join(format!("{key}.{}", target.extension()));
         (receipt.source == source_revision && incremental::revision_fresh(&path).ok()?.as_ref() == Some(&receipt.output)).then_some(receipt.size)
     }
 
-    pub fn properties(&self, source: &Path) -> Result<rbl_audio::compatibility::AudioProperties> {
+    pub fn properties(&self, source: &Path) -> Result<rb_audio::compatibility::AudioProperties> {
         let (key, revision) = Self::key(source, "probe-v2")?;
         let mut probes = self.probes.lock().map_err(|e| std::io::Error::other(e.to_string()))?;
         if let Some(value) = probes.get(&key) { return Ok(value.clone()); }
@@ -182,7 +182,7 @@ impl PreparationCache {
             probe.properties
         } else {
                 incremental::count(false, false, true);
-                let properties = rbl_audio::compatibility::inspect(source).map_err(|e| std::io::Error::other(e.to_string()))?;
+                let properties = rb_audio::compatibility::inspect(source).map_err(|e| std::io::Error::other(e.to_string()))?;
                 if incremental::revision_fresh(source)?.as_ref() != Some(&revision) { return Err(ExportError::Conflict("Source changed during inspection".into())); }
                 properties
         };
@@ -199,7 +199,7 @@ impl PreparationCache {
     /// Exactly one consumer prepares a given input/profile; other sticks wait.
     /// The caller owns the returned file until its batch has finished.
     pub fn converted(
-        &self, source: &Path, target: rbl_audio::compatibility::Format,
+        &self, source: &Path, target: rb_audio::compatibility::Format,
         progress: &mut dyn FnMut(u64, Option<u64>), cancelled: &dyn Fn() -> bool,
     ) -> Result<(PathBuf, u64, bool)> {
         let (key, source_revision) = Self::key(source, target.profile())?;
@@ -221,17 +221,17 @@ impl PreparationCache {
         let temp = tempfile::Builder::new().prefix("conversion-").tempdir_in(&self.root)?;
         let prepared = temp.path().join(format!("audio.{}", target.extension()));
         incremental::count(false, true, false);
-        let size = rbl_audio::compatibility::convert_observed(source, &prepared, target, &mut |done, total| {
+        let size = rb_audio::compatibility::convert_observed(source, &prepared, target, &mut |done, total| {
             if cancelled() { return false; }
             progress(done, total);
             true
         }).map_err(|e| if cancelled() { ExportError::Cancelled } else {
-            match e { rbl_audio::AudioError::Io(error) => ExportError::Io(error), error => std::io::Error::other(error.to_string()).into() }
+            match e { rb_audio::AudioError::Io(error) => ExportError::Io(error), error => std::io::Error::other(error.to_string()).into() }
         })?;
         if incremental::revision_fresh(source)?.as_ref() != Some(&source_revision) {
             return Err(ExportError::Conflict("Source changed during conversion; retry the sync".into()));
         }
-        if rbl_audio::compatibility::needs_conversion(&prepared).map_err(|e| std::io::Error::other(e.to_string()))? {
+        if rb_audio::compatibility::needs_conversion(&prepared).map_err(|e| std::io::Error::other(e.to_string()))? {
             return Err(ExportError::Conflict("Converted audio failed its compatibility check".into()));
         }
         let digest = incremental::content_digest(&prepared)?.ok_or_else(|| std::io::Error::other("Converted audio disappeared"))?;

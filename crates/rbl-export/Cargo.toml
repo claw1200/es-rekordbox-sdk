@@ -13,7 +13,7 @@ workspace = true
 blake3 = "1"
 fs2 = "0.4"
 unicode-normalization = "0.1"
-rbl-audio = { path = "../rbl-audio" }
+rb-audio = { path = "../rb-audio" }
 tempfile = "3"
 rb-storage = { path = "../rb-storage" }
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
@@ -30,7 +30,7 @@ tracing = { workspace = true }
 rusqlite = { version = "0.40", features = ["bundled-sqlcipher-vendored-openssl"] }
 tempfile = "3"
 rb-anlz = { path = "../rb-anlz" }
-rbl-audio = { path = "../rbl-audio" }
+rb-audio = { path = "../rb-audio" }
 rbl-onelibrary = { path = "../rbl-onelibrary" }
 
 # `statfs`, for the type of a mounted test volume (`tests/removable_media.rs`).

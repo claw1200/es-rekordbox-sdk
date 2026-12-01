@@ -1,9 +1,23 @@
-//! Where rekordbox's timeline starts in an audio file. Every answer comes from the file itself.
+//! Audio files as rekordbox and its players see them: where rekordbox's timeline starts, read from
+//! the file itself, and conversion to a format every player plays.
 
 use std::fs::File;
 use std::path::Path;
 
+pub mod compatibility;
 mod mpeg;
+
+#[derive(Debug, thiserror::Error)]
+pub enum AudioError {
+    #[error("unsupported or unreadable audio: {0}")]
+    Unsupported(String),
+    #[error("no audio track in the file")]
+    NoTrack,
+    #[error(transparent)]
+    Io(#[from] std::io::Error),
+}
+
+pub type Result<T> = std::result::Result<T, AudioError>;
 
 /// Source-rate frames rekordbox's timeline runs ahead of a plain decode of the file: rekordbox's time
 /// `t` is the decode's `t - lead`. Zero when the file is not an MP3 or cannot be read.

@@ -36,7 +36,7 @@ pub struct ConvertedAudio {
 /// What one track is converted with.
 #[derive(Clone, Copy)]
 pub(crate) enum Target<'a> {
-    Builtin(rbl_audio::compatibility::Format),
+    Builtin(rb_audio::compatibility::Format),
     External(&'a dyn AudioConverter),
 }
 
@@ -55,7 +55,7 @@ impl Target<'_> {
         }
     }
 
-    pub(crate) fn builtin(self) -> Option<rbl_audio::compatibility::Format> {
+    pub(crate) fn builtin(self) -> Option<rb_audio::compatibility::Format> {
         match self {
             Self::Builtin(format) => Some(format),
             Self::External(_) => None,
