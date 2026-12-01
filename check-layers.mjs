@@ -15,7 +15,7 @@ const graph = JSON.parse(
   ),
 );
 const sdk = graph.packages.filter(
-  (entry) => entry.name.startsWith("rb-") || entry.name.startsWith("rbl-"),
+  (entry) => entry.name.startsWith("rb-"),
 );
 const packages = new Map(graph.packages.map((entry) => [entry.name, entry]));
 function runtimeDependencies(name, visited = new Set()) {

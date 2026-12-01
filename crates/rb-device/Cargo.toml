@@ -4,12 +4,13 @@ description = "USB sticks and drives rekordbox has exported to: finding them and
 edition.workspace = true
 version.workspace = true
 publish.workspace = true
+rust-version.workspace = true
+license.workspace = true
 
 [dependencies]
 fs2 = "0.4"
 rb-anlz = { path = "../rb-anlz" }
 rb-storage = { path = "../rb-storage" }
-rbl-export = { path = "../rbl-export" }
 rb-onelibrary = { path = "../rb-onelibrary" }
 rb-pdb = { path = "../rb-pdb" }
 rusqlite.workspace = true
@@ -25,5 +26,8 @@ sysinfo = { version = "0.32", default-features = false, features = ["disk"] }
 windows-sys = { version = "0.61", features = ["Win32_Devices_DeviceAndDriverInstallation", "Win32_Devices_Properties", "Win32_Foundation", "Win32_Storage_FileSystem", "Win32_Security", "Win32_System_IO", "Win32_System_Ioctl", "Win32_System_WindowsProgramming"] }
 
 [dev-dependencies]
-rbl-export = { path = "../rbl-export" }
+rb-usb = { path = "../rb-usb" }
 tempfile = "3"
+
+[lints]
+workspace = true

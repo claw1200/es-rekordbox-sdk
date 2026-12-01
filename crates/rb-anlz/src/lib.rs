@@ -13,6 +13,10 @@
 //! bytes and the payload exactly as they appeared — and decoded values are
 //! derived from those. Re-emitting a parsed file therefore reproduces it byte
 //! for byte, including tags we cannot author ourselves.
+#![allow(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "tags travel as `&[u8; 4]`, like the byte literals they are written as"
+)]
 
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
@@ -105,6 +109,7 @@ pub fn discard(paths: &[PathBuf]) -> std::io::Result<()> {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod tests {
     use super::*;
 
@@ -136,8 +141,8 @@ mod tests {
 
     #[test]
     fn refuses_empty_and_escaping_paths() {
-        assert!(files(Path::new("/share"), "").is_empty());
-        assert!(files(Path::new("/share"), "../../secrets.DAT").is_empty());
+        assert_eq!(files(Path::new("/share"), ""), [] as [PathBuf; 0]);
+        assert_eq!(files(Path::new("/share"), "../../secrets.DAT"), [] as [PathBuf; 0]);
     }
 
     #[test]

@@ -2,6 +2,12 @@
 //!
 //! Sections carry their own framing, so re-emitting a parsed file reproduces it byte for byte. `PVDI`
 //! (vocals) and other tags nothing here authors are copied through rather than invented or dropped.
+#![allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    clippy::cast_precision_loss,
+    reason = "values are rounded and clamped to the range the format stores; float-to-int casts saturate"
+)]
 
 use rb_model::FourCc;
 
@@ -124,7 +130,7 @@ fn shift_columns(wave: &Section, offset_ms: i64) -> Option<Section> {
         0 => DETAIL_RATE,
         rate => rate,
     };
-    let columns = (offset_ms as f64 * rate as f64 / 1000.0).round() as i64;
+    let columns = (offset_ms as f64 * f64::from(rate) / 1000.0).round() as i64;
     if columns == 0 {
         return None;
     }
@@ -361,6 +367,7 @@ impl AnlzBuilder {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod tests {
     use super::*;
 
@@ -482,9 +489,9 @@ mod tests {
     fn no_offset_changes_nothing() {
         let data = file(vec![detail(b"PWV3", 1, &[1, 2]), other(b"PQT2")]);
         assert_eq!(shift_timeline(&data, 0).unwrap(), data);
-        assert!(timeline_patches(&read(&data), 0).is_empty());
+        assert_eq!(timeline_patches(&read(&data), 0), []);
         // Under half a column the waveforms stay put.
-        assert!(timeline_patches(&read(&file(vec![detail(b"PWV3", 1, &[1, 2])])), 3).is_empty());
+        assert_eq!(timeline_patches(&read(&file(vec![detail(b"PWV3", 1, &[1, 2])])), 3), []);
     }
 
     #[test]

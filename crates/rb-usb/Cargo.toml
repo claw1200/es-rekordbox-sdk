@@ -1,18 +1,38 @@
 [package]
 name = "rb-usb"
-description = "Source-record USB export service for Rekordbox-compatible applications."
+description = "Writes rekordbox-compatible USB exports from caller-supplied source records, and recovers interrupted ones."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[lints]
+workspace = true
+
 [dependencies]
-rb-model = { path = "../rb-model" }
+blake3 = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+fs2 = "0.4"
 rb-anlz = { path = "../rb-anlz" }
-rbl-export = { path = "../rbl-export" }
-thiserror.workspace = true
+rb-audio = { path = "../rb-audio" }
+rb-device = { path = "../rb-device" }
+rb-model = { path = "../rb-model" }
+rb-onelibrary = { path = "../rb-onelibrary" }
+rb-pdb = { path = "../rb-pdb" }
+rb-storage = { path = "../rb-storage" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tempfile = "3"
+thiserror = { workspace = true }
+tracing = { workspace = true }
+unicode-normalization = "0.1"
 
 [dev-dependencies]
+rusqlite = { version = "0.40", features = ["bundled-sqlcipher-vendored-openssl"] }
 tempfile = "3"
-rb-device = { path = "../rb-device" }
+
+# `statfs`, for the type of a mounted test volume (`tests/removable_media.rs`).
+# Already in the lock through rb-storage.
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+rustix = { version = "1", features = ["fs"] }

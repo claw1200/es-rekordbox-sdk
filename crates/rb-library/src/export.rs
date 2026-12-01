@@ -95,8 +95,8 @@ fn text(row: &Row<'_>, index: usize) -> rusqlite::Result<String> {
     })
 }
 
-fn number(row: &Row<'_>, index: usize) -> rusqlite::Result<i64> {
-    Ok(row.get::<_, Option<i64>>(index).unwrap_or(None).unwrap_or(0))
+fn number(row: &Row<'_>, index: usize) -> i64 {
+    row.get::<_, Option<i64>>(index).unwrap_or(None).unwrap_or(0)
 }
 
 impl Library {
@@ -177,9 +177,9 @@ impl Library {
             let parent = text(row, 4)?;
             Ok(ExportTag {
                 id: text(row, 0)?,
-                seq: number(row, 1)?,
+                seq: number(row, 1),
                 name: text(row, 2)?,
-                attribute: number(row, 3)?,
+                attribute: number(row, 3),
                 parent_id: Some(parent).filter(|p| !p.is_empty() && p != "root"),
             })
         })?;
@@ -215,24 +215,24 @@ impl Library {
                     comment: text(row, 7)?,
                     date_added: text(row, 8)?,
                     release_date: text(row, 9)?,
-                    bpm_x100: number(row, 10)?,
-                    length: number(row, 11)?,
-                    rating: number(row, 12)?,
+                    bpm_x100: number(row, 10),
+                    length: number(row, 11),
+                    rating: number(row, 12),
                     color: text(row, 13)?.parse().unwrap_or(0),
-                    year: number(row, 14)?,
-                    bit_rate: number(row, 15)?,
-                    sample_rate: number(row, 16)?,
-                    bit_depth: number(row, 17)?,
-                    file_size: number(row, 18)?,
+                    year: number(row, 14),
+                    bit_rate: number(row, 15),
+                    sample_rate: number(row, 16),
+                    bit_depth: number(row, 17),
+                    file_size: number(row, 18),
                     file_name: text(row, 19)?,
                     folder_path: text(row, 20)?,
                     analysis_path: Some(text(row, 21)?).filter(|p| !p.is_empty()),
                     image_path: Some(text(row, 22)?).filter(|p| !p.is_empty()),
-                    track_no: number(row, 23)?,
-                    disc_no: number(row, 24)?,
+                    track_no: number(row, 23),
+                    disc_no: number(row, 24),
                     hot_cue_auto: auto.is_empty() || !matches!(auto.to_uppercase().as_str(), "0" | "OFF"),
-                    analysed: number(row, 26)?,
-                    play_count: number(row, 27)?,
+                    analysed: number(row, 26),
+                    play_count: number(row, 27),
                     date_created: text(row, 28)?,
                     isrc: text(row, 29)?,
                     ..ExportTrack::default()
@@ -250,14 +250,14 @@ impl Library {
                 Ok((
                     text(row, 0)?,
                     ExportCue {
-                        kind: number(row, 1)?,
-                        start_ms: number(row, 2)?,
+                        kind: number(row, 1),
+                        start_ms: number(row, 2),
                         end_ms: row.get::<_, Option<i64>>(3).unwrap_or(None).filter(|e| *e >= 0),
                         color: row.get::<_, Option<i64>>(4).unwrap_or(None).filter(|c| *c >= 0),
                         color_index: row.get::<_, Option<i64>>(5).unwrap_or(None),
                         comment: text(row, 6)?,
-                        active_loop: number(row, 7)? != 0,
-                        beat_loop: number(row, 8)?,
+                        active_loop: number(row, 7) != 0,
+                        beat_loop: number(row, 8),
                     },
                 ))
             })? {
@@ -281,6 +281,7 @@ impl Library {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod tests {
     use super::*;
     use crate::fixture::{self, Rows};

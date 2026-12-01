@@ -2,9 +2,9 @@
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LibraryKind {
-    /// `exportLibrary.db`, the SQLCipher database (OneLibrary / Device Library Plus).
+    /// `exportLibrary.db`, the `SQLCipher` database (`OneLibrary` / Device Library Plus).
     OneLibrary,
-    /// `export.pdb`, the DeviceSQL database older players read.
+    /// `export.pdb`, the `DeviceSQL` database older players read.
     DeviceLibrary,
 }
 

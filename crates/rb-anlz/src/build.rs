@@ -3,7 +3,12 @@
 //! The analyser supplies the beat grid and, per 1/150 s, the peak and RMS of the whole signal and of its
 //! low, mid and high bands. Each waveform tag's values are fitted to those features; the coefficients come
 //! from least squares against a few hundred files rekordbox analysed.
-
+#![allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    clippy::cast_precision_loss,
+    reason = "values are rounded and clamped to the range the format stores; float-to-int casts saturate"
+)]
 #![allow(clippy::approx_constant)]
 
 use crate::{AnlzBuilder, Section};
@@ -192,10 +197,11 @@ pub fn new_files(audio_name: &str, beats: &[Beat], features: &[Row]) -> [(&'stat
 /// Rows of eight features from the analyser's bytes, each scaled to 0 to 1.
 #[must_use]
 pub fn features_from_bytes(raw: &[u8]) -> Vec<Row> {
-    raw.chunks_exact(FEATURES).map(|c| std::array::from_fn(|i| f64::from(c[i]) / 255.0)).collect()
+    raw.as_chunks::<FEATURES>().0.iter().map(|c| c.map(|byte| f64::from(byte) / 255.0)).collect()
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod tests {
     use super::*;
     use crate::decode;

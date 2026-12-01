@@ -1,4 +1,5 @@
 //! Reads a snapshot of the installed library. Run with `cargo test -p es-db --test installed -- --ignored`.
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::print_stdout)]
 
 use rb_library::{write::DEPENDENTS, Library};
 
@@ -12,7 +13,7 @@ fn snapshot() -> Library {
 fn playlist_counts_match_their_lists() {
     let lib = snapshot();
     let nodes = lib.playlists().unwrap();
-    assert!(!nodes.is_empty());
+    assert_ne!(nodes, [] as [rb_library::PlaylistNode; 0]);
     for node in nodes {
         if let Some(count) = node.count {
             let listed = lib.playlist_track_ids(&node.id).unwrap();
@@ -26,7 +27,7 @@ fn playlist_counts_match_their_lists() {
 fn no_live_track_is_marked_deleted() {
     let lib = snapshot();
     let tracks = lib.tracks(None).unwrap();
-    assert!(!tracks.is_empty());
+    assert_ne!(tracks, [] as [rb_library::Track; 0]);
     println!("{} live tracks", tracks.len());
 }
 

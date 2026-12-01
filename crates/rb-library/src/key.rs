@@ -22,8 +22,8 @@ pub(crate) fn master_key() -> Result<String> {
 /// RFC 1924 base85, the alphabet Python's `b85decode` uses. A short last group is padded with the top digit.
 fn base85(text: &str) -> Result<Vec<u8>> {
     let mut lookup = [u8::MAX; 256];
-    for (value, &digit) in ALPHABET.iter().enumerate() {
-        lookup[digit as usize] = value as u8;
+    for (value, &digit) in (0_u8..).zip(ALPHABET.iter()) {
+        lookup[usize::from(digit)] = value;
     }
     let mut out = Vec::with_capacity(text.len() * 4 / 5);
     for group in text.trim().as_bytes().chunks(5) {
@@ -46,6 +46,7 @@ fn base85(text: &str) -> Result<Vec<u8>> {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod tests {
     use super::*;
 

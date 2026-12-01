@@ -1,3 +1,4 @@
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::print_stdout)]
 use rb_library::fixture::{self, Rows};
 use rb_library::{Guard, Library};
 

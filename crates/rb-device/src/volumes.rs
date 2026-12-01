@@ -114,12 +114,11 @@ fn listed<'a>(volume: &Path, volumes: &'a [Volume]) -> Option<&'a Volume> {
 
 fn listed_ejectable(volume_id: &str, volumes: Option<&[Volume]>) -> Option<Volume> {
     let current;
-    let volumes = match volumes {
-        Some(v) => v,
-        None => {
-            current = list(None);
-            &current
-        }
+    let volumes = if let Some(v) = volumes {
+        v
+    } else {
+        current = list(None);
+        &current
     };
     listed(Path::new(volume_id), volumes).filter(|v| v.ejectable).cloned()
 }
@@ -150,6 +149,7 @@ pub fn format(volume_id: &str, volumes: Option<&[Volume]>) -> Result<()> {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod tests {
     use super::*;
 

@@ -119,6 +119,7 @@ pub(super) fn veto_message(veto_type: i32, name: &str) -> String {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod tests {
     use super::EjectTarget::{Device, Media, Refuse};
     use super::*;

@@ -74,7 +74,7 @@ pub fn sync_dir(path: &Path) -> std::io::Result<()> {
 /// documents `F_FULLFSYNC` as implemented on HFS, MS-DOS (FAT), UDF and APFS
 /// only [OBS `man 2 fcntl`, macOS 26.6.2]: exFAT is not among them, and
 /// where the call is not implemented it fails with ENOTSUP (os error 45).
-/// SQLite falls back to `fsync` there [OBS `unixSync`/`full_fsync` in the
+/// `SQLite` falls back to `fsync` there [OBS `unixSync`/`full_fsync` in the
 /// bundled `sqlite3.c`: "failure indicates that FULLFSYNC isn't supported
 /// for this file system"], and so does this. The data still reaches the
 /// device; only the drive-cache barrier is lost. Every other error stays.
@@ -683,7 +683,7 @@ impl Publication {
     /// one: the publication is rolled back, every file it replaced or
     /// removed put back and every file it created where there was none
     /// removed. Either way the other writer's files are left as it wrote
-    /// them. A SQLite `-wal` or `-shm` belongs to the database beside it, so
+    /// them. A `SQLite` `-wal` or `-shm` belongs to the database beside it, so
     /// it is left only when that database is the other writer's, and is
     /// otherwise moved out of the way.
     ///
@@ -1021,7 +1021,7 @@ fn publish_as(journal: &Path, entry: &PublicationEntry) -> PathBuf {
     }
 }
 
-/// The database a SQLite `-wal` or `-shm` file belongs to.
+/// The database a `SQLite` `-wal` or `-shm` file belongs to.
 fn sqlite_companion_of(path: &Path) -> Option<PathBuf> {
     let name = path.file_name()?.to_str()?;
     let base = name.strip_suffix("-wal").or_else(|| name.strip_suffix("-shm"))?;

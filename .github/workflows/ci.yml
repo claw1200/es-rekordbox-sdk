@@ -29,3 +29,17 @@ jobs:
         run: node check-layers.mjs
       - name: Test
         run: cargo test --locked --workspace --no-fail-fast
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      # Pinned so a new Rust release's lints arrive in a deliberate bump, not a broken build.
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.100.1
+          components: rustfmt, clippy
+      - name: Format
+        run: cargo fmt --all --check
+      - name: Clippy
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
