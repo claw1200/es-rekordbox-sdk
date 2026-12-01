@@ -3,12 +3,15 @@
 
 use std::fmt;
 
-use crate::decode::{be16, be32, Tags};
+use rbl_anlz::{Anlz, Section};
+
+use crate::decode::{be16, be32};
 use crate::PHRASE_TAG;
 
-const ENTRY_BYTES_AT: usize = 12;
-const ENTRY_COUNT_AT: usize = 16;
-const BODY_AT: usize = 18;
+const ENTRY_BYTES_IN_HEADER: usize = 0;
+const ENTRY_COUNT_IN_HEADER: usize = 4;
+/// The body starts inside the tag header and runs on through the payload.
+const BODY_IN_HEADER: usize = 6;
 
 const END_BEAT_IN_BODY: usize = 8;
 const ENTRIES_IN_BODY: usize = 14;
@@ -85,14 +88,14 @@ impl fmt::Display for Phrase {
 
 /// The song structure, or none when the file has no readable `PSSI`.
 #[must_use]
-pub fn song_structure(ext: &Tags) -> Option<SongStructure> {
-    let tag = ext.first(PHRASE_TAG)?;
-    let entry_bytes = be32(tag, ENTRY_BYTES_AT)? as usize;
-    let phrase_count = be16(tag, ENTRY_COUNT_AT)?;
+pub fn song_structure(ext: &Anlz) -> Option<SongStructure> {
+    let section = ext.section(PHRASE_TAG)?;
+    let entry_bytes = be32(&section.header, ENTRY_BYTES_IN_HEADER)? as usize;
+    let phrase_count = be16(&section.header, ENTRY_COUNT_IN_HEADER)?;
     if entry_bytes < SMALLEST_ENTRY {
         return None;
     }
-    let mut body = tag.get(BODY_AT..)?.to_vec();
+    let mut body = [section.header.get(BODY_IN_HEADER..)?, &section.payload].concat();
     let mood = match read_mood(&body) {
         Some(mood) => mood,
         None => {
@@ -202,7 +205,7 @@ fn mood_code(mood: Mood) -> u16 {
 /// A `PSSI` tag holding `structure`, unmasked as rekordbox 7 writes into its own library. Phrases
 /// of a kind the mood has no slot for are left out.
 #[must_use]
-pub fn song_structure_tag(structure: &SongStructure) -> Vec<u8> {
+pub fn song_structure_tag(structure: &SongStructure) -> Section {
     let entries: Vec<[u8; SMALLEST_ENTRY]> = structure
         .phrases
         .iter()
@@ -224,20 +227,13 @@ pub fn song_structure_tag(structure: &SongStructure) -> Vec<u8> {
         })
         .collect();
 
-    let header_length = BODY_AT + ENTRIES_IN_BODY;
-    let total_length = header_length + entries.len() * SMALLEST_ENTRY;
-    let mut tag = Vec::with_capacity(total_length);
-    tag.extend(PHRASE_TAG.as_bytes());
-    tag.extend(u32::try_from(header_length).unwrap_or(u32::MAX).to_be_bytes());
-    tag.extend(u32::try_from(total_length).unwrap_or(u32::MAX).to_be_bytes());
-    tag.extend(u32::try_from(SMALLEST_ENTRY).unwrap_or(u32::MAX).to_be_bytes());
-    tag.extend(u16::try_from(entries.len()).unwrap_or(u16::MAX).to_be_bytes());
-    tag.extend(mood_code(structure.mood).to_be_bytes());
-    tag.resize(BODY_AT + END_BEAT_IN_BODY, 0);
-    tag.extend(structure.end_beat.to_be_bytes());
-    tag.resize(header_length, 0);
-    tag.extend(entries.iter().flatten());
-    tag
+    let mut header = u32::try_from(SMALLEST_ENTRY).unwrap_or(u32::MAX).to_be_bytes().to_vec();
+    header.extend(u16::try_from(entries.len()).unwrap_or(u16::MAX).to_be_bytes());
+    header.extend(mood_code(structure.mood).to_be_bytes());
+    header.resize(BODY_IN_HEADER + END_BEAT_IN_BODY, 0);
+    header.extend(structure.end_beat.to_be_bytes());
+    header.resize(BODY_IN_HEADER + ENTRIES_IN_BODY, 0);
+    Section::new(PHRASE_TAG, header, entries.concat())
 }
 
 #[cfg(test)]
@@ -280,26 +276,22 @@ mod tests {
         if masked {
             unmask(&mut body, count);
         }
-        let mut tag = b"PSSI".to_vec();
-        tag.extend(32u32.to_be_bytes());
-        tag.extend(u32::try_from(BODY_AT + body.len()).unwrap().to_be_bytes());
-        tag.extend(u32::try_from(SMALLEST_ENTRY).unwrap().to_be_bytes());
-        tag.extend(count.to_be_bytes());
-        tag.extend(body);
-        analysis_file(&tag)
+        let mut header = u32::try_from(SMALLEST_ENTRY).unwrap().to_be_bytes().to_vec();
+        header.extend(count.to_be_bytes());
+        header.extend(&body[..ENTRIES_IN_BODY]);
+        analysis_file(Section::new(PHRASE_TAG, header, body[ENTRIES_IN_BODY..].to_vec()))
     }
 
-    fn analysis_file(tag: &[u8]) -> Vec<u8> {
-        let mut file = b"PMAI".to_vec();
-        file.extend(28u32.to_be_bytes());
-        file.extend(u32::try_from(28 + tag.len()).unwrap().to_be_bytes());
-        file.extend([0u8; 16]);
-        file.extend(tag);
-        file
+    fn analysis_file(section: Section) -> Vec<u8> {
+        Anlz { header_extra: vec![0; 16], sections: vec![section] }.to_bytes()
+    }
+
+    fn read(data: Vec<u8>) -> Option<SongStructure> {
+        song_structure(&rbl_anlz::parse(&data).unwrap())
     }
 
     fn written_and_read(structure: &SongStructure) -> SongStructure {
-        song_structure(&Tags::parse(analysis_file(&song_structure_tag(structure))).unwrap()).unwrap()
+        read(analysis_file(song_structure_tag(structure))).unwrap()
     }
 
     fn festival_anthem() -> Vec<Entry> {
@@ -321,8 +313,7 @@ mod tests {
 
     #[test]
     fn reads_a_high_mood_track_with_its_variants() {
-        let ext = Tags::parse(pssi(1, 513, &festival_anthem(), false)).unwrap();
-        let structure = song_structure(&ext).unwrap();
+        let structure = read(pssi(1, 513, &festival_anthem(), false)).unwrap();
         assert_eq!(structure.mood, Mood::High);
         assert_eq!(structure.end_beat, 513);
         assert_eq!(labels(&structure), ["INTRO 1", "UP 1", "UP 2", "CHORUS 1", "DOWN", "UP 3", "CHORUS 2", "OUTRO 2"]);
@@ -332,16 +323,16 @@ mod tests {
 
     #[test]
     fn masked_and_plain_files_read_the_same() {
-        let plain = song_structure(&Tags::parse(pssi(1, 513, &festival_anthem(), false)).unwrap());
-        let masked = song_structure(&Tags::parse(pssi(1, 513, &festival_anthem(), true)).unwrap());
+        let plain = read(pssi(1, 513, &festival_anthem(), false));
+        let masked = read(pssi(1, 513, &festival_anthem(), true));
         assert_eq!(plain, masked);
     }
 
     #[test]
     fn mid_and_low_moods_name_verses_differently() {
         let entries = || vec![entry(1, 1), entry(33, 4), entry(65, 6), entry(97, 9), entry(129, 10)];
-        let mid = song_structure(&Tags::parse(pssi(2, 161, &entries(), false)).unwrap()).unwrap();
-        let low = song_structure(&Tags::parse(pssi(3, 161, &entries(), false)).unwrap()).unwrap();
+        let mid = read(pssi(2, 161, &entries(), false)).unwrap();
+        let low = read(pssi(3, 161, &entries(), false)).unwrap();
         assert_eq!(labels(&mid), ["INTRO", "VERSE 3", "VERSE 5", "CHORUS", "OUTRO"]);
         assert_eq!(labels(&low), ["INTRO", "VERSE 1", "VERSE 2", "CHORUS", "OUTRO"]);
     }
@@ -351,7 +342,7 @@ mod tests {
         for masked in [false, true] {
             let data = pssi(1, 513, &festival_anthem(), masked);
             let reference = rbl_anlz::parse(&data).unwrap().song_structure().unwrap();
-            let ours = song_structure(&Tags::parse(data).unwrap()).unwrap();
+            let ours = read(data).unwrap();
             let theirs: Vec<(u16, &str, u16)> =
                 reference.phrases.iter().map(|p| (p.beat, p.label, p.fill_in_beat)).collect();
             let ours: Vec<(u16, String, u16)> =
@@ -366,9 +357,9 @@ mod tests {
     #[test]
     fn files_without_a_readable_structure_have_none() {
         let mut garbled = pssi(1, 513, &festival_anthem(), false);
-        let body_start = 28 + BODY_AT;
+        let body_start = 28 + 12 + BODY_IN_HEADER;
         garbled[body_start..body_start + 2].copy_from_slice(&7u16.to_be_bytes());
-        assert_eq!(song_structure(&Tags::parse(garbled).unwrap()), None);
+        assert_eq!(read(garbled), None);
     }
 
     #[test]
@@ -378,15 +369,15 @@ mod tests {
             (2, vec![entry(1, 1), entry(33, 4), entry(65, 7), entry(97, 8), entry(129, 9), entry(161, 10)]),
             (3, vec![entry(1, 1), entry(33, 2), entry(65, 5), entry(97, 9), entry(129, 10)]),
         ] {
-            let original = song_structure(&Tags::parse(pssi(mood, 513, &entries, false)).unwrap()).unwrap();
+            let original = read(pssi(mood, 513, &entries, false)).unwrap();
             assert_eq!(written_and_read(&original), original);
         }
     }
 
     #[test]
     fn written_tags_match_the_layout_rekordbox_7_writes() {
-        let original = song_structure(&Tags::parse(pssi(1, 513, &festival_anthem(), false)).unwrap()).unwrap();
-        assert_eq!(analysis_file(&song_structure_tag(&original)), pssi(1, 513, &festival_anthem(), false));
+        let original = read(pssi(1, 513, &festival_anthem(), false)).unwrap();
+        assert_eq!(analysis_file(song_structure_tag(&original)), pssi(1, 513, &festival_anthem(), false));
     }
 
     #[test]

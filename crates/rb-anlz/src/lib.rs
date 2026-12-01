@@ -10,7 +10,9 @@ pub mod decode;
 pub mod phrase;
 pub mod write;
 
-pub const PHRASE_TAG: &str = "PSSI";
+pub use rbl_anlz::{parse, Anlz, AnlzError, Section};
+
+pub const PHRASE_TAG: &[u8; 4] = b"PSSI";
 
 const MAGIC: &[u8; 4] = b"PMAI";
 const TAG_HEADER: usize = 12;
@@ -40,11 +42,11 @@ pub fn file(share: &Path, relative: &str, suffix: &str) -> Option<PathBuf> {
 
 /// Whether the file holds a tag of `kind`. Unreadable and malformed files hold none.
 #[must_use]
-pub fn has_tag(path: &Path, kind: &str) -> bool {
+pub fn has_tag(path: &Path, kind: &[u8; 4]) -> bool {
     scan(path, kind).unwrap_or(false)
 }
 
-fn scan(path: &Path, kind: &str) -> std::io::Result<bool> {
+fn scan(path: &Path, kind: &[u8; 4]) -> std::io::Result<bool> {
     let mut handle = File::open(path)?;
     let mut head = [0u8; 8];
     handle.read_exact(&mut head)?;
@@ -57,7 +59,7 @@ fn scan(path: &Path, kind: &str) -> std::io::Result<bool> {
         if handle.read_exact(&mut tag).is_err() {
             return Ok(false);
         }
-        if tag[..4] == *kind.as_bytes() {
+        if tag[..4] == *kind {
             return Ok(true);
         }
         let length = u32::from_be_bytes([tag[8], tag[9], tag[10], tag[11]]) as usize;
@@ -123,7 +125,7 @@ mod tests {
         let path = dir.path().join("a.EXT");
         std::fs::write(&path, anlz(&[tag("PPTH", b"abcd"), tag("PSSI", b"")])).unwrap();
         assert!(has_tag(&path, PHRASE_TAG));
-        assert!(!has_tag(&path, "PWV5"));
+        assert!(!has_tag(&path, b"PWV5"));
     }
 
     #[test]
