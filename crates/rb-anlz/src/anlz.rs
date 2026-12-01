@@ -387,6 +387,26 @@ pub fn cue_colour_drawn(index: u8) -> Option<[u8; 3]> {
     DRAWN_CUE_COLOURS.iter().find(|&&(i, _)| i == index).map(|&(_, rgb)| rgb)
 }
 
+/// The `ColorTableIndex` rekordbox paints for an uncoloured hot cue in each slot from A to H, and again
+/// from I to P. The stored index stays 0, so choosing these is left to whoever draws or exports the cue.
+const SLOT_DEFAULT_COLOURS: [u8; 8] = [43, 8, 23, 60, 19, 38, 1, 32];
+const HOT_LOOP_DEFAULT_COLOUR: u8 = 36;
+const HOT_CUE_SLOTS: std::ops::RangeInclusive<u32> = 1..=16;
+
+/// The `ColorTableIndex` a hot cue is shown with: its own, or the default for an uncoloured cue in
+/// `slot` (1 is A). Memory cues and slots past P have no default and stay 0.
+#[must_use]
+pub fn hot_cue_colour_index(colour_index: u8, slot: u32, is_loop: bool) -> u8 {
+    if colour_index != 0 || !HOT_CUE_SLOTS.contains(&slot) {
+        return colour_index;
+    }
+    if is_loop {
+        return HOT_LOOP_DEFAULT_COLOUR;
+    }
+    let position = usize::try_from(slot - 1).unwrap_or_default() % SLOT_DEFAULT_COLOURS.len();
+    SLOT_DEFAULT_COLOURS[position]
+}
+
 fn cue_entry(e: &[u8], len_entry: usize) -> CueEntry {
     let mut entry = CueEntry {
         hot_cue: be32(e, 12),

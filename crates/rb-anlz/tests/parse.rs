@@ -467,6 +467,19 @@ fn the_drawn_palette_covers_the_same_indices_as_the_stored_one() {
     assert_eq!(rb_anlz::cue_colour_drawn(65), None);
 }
 
+#[test]
+fn an_uncoloured_hot_cue_is_shown_in_its_slot_default_and_a_memory_cue_is_not() {
+    use rb_anlz::hot_cue_colour_index;
+    let a_to_h: Vec<u8> = (1..=8).map(|slot| hot_cue_colour_index(0, slot, false)).collect();
+    let i_to_p: Vec<u8> = (9..=16).map(|slot| hot_cue_colour_index(0, slot, false)).collect();
+    assert_eq!(a_to_h, [43, 8, 23, 60, 19, 38, 1, 32]);
+    assert_eq!(i_to_p, a_to_h);
+    assert_eq!(hot_cue_colour_index(0, 2, true), 36);
+    assert_eq!(hot_cue_colour_index(46, 2, true), 46);
+    assert_eq!(hot_cue_colour_index(0, 0, false), 0);
+    assert_eq!(hot_cue_colour_index(0, 17, false), 0);
+}
+
 /// A grid edit empties the `.EXT`'s extended grid rather than leaving one
 /// that describes the beats the `.DAT` no longer has, and leaves every other
 /// section as it was. A file with no `PQT2`, or an already empty one, has

@@ -3,7 +3,7 @@ use std::{collections::{BTreeMap, BTreeSet}, io::Read, path::{Path, PathBuf}};
 use serde::{Deserialize, Serialize};
 use crate::{Manifest, ManifestTrack, SourceTrack, SourcePlaylist, SourceMyTag, ExportOptions, Result};
 
-pub const TRANSFORM_VERSION: u32 = 1;
+pub const TRANSFORM_VERSION: u32 = 2;
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default)]

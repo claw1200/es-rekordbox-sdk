@@ -1,7 +1,5 @@
 //! Reading what an analysis file holds: waveforms, the beat grid and cues.
 
-use std::collections::HashMap;
-
 use crate::{Anlz, CueEntry, Section};
 
 pub(crate) fn be16(data: &[u8], at: usize) -> Option<u16> {
@@ -135,30 +133,6 @@ pub fn cues(dat: Option<&Anlz>, ext: Option<&Anlz>) -> Vec<Cue> {
         (None, None) => Vec::new(),
     };
     entries.into_iter().map(Cue::from).collect()
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct HotCueColor {
-    pub code: Option<u8>,
-    pub rgb: String,
-}
-
-/// The colour of each hot cue, keyed by slot and start time, from the extended cue list (`PCO2`).
-#[must_use]
-pub fn hot_cue_colors(ext: &Anlz) -> HashMap<(u32, u32), HotCueColor> {
-    cues(None, Some(ext))
-        .into_iter()
-        .filter(|cue| cue.slot != 0)
-        .map(|cue| {
-            (
-                (cue.slot, cue.start_ms),
-                HotCueColor {
-                    code: cue.color_code,
-                    rgb: format!("#{:02x}{:02x}{:02x}", cue.rgb[0], cue.rgb[1], cue.rgb[2]),
-                },
-            )
-        })
-        .collect()
 }
 
 const OVERVIEW_COLUMNS: usize = 400;
@@ -310,13 +284,5 @@ mod tests {
         assert_eq!(read, [(2, 1500, 2, false), (0, 494, 4, true)], "the DAT holds memory cues and A to C");
         assert!(found.iter().all(|cue| cue.color_code.is_none() && cue.comment.is_empty()));
         assert!(cues(None, None).is_empty());
-    }
-
-    #[test]
-    fn hot_cue_colours_are_keyed_by_slot_and_time() {
-        let ext = file(sections(&stick_cues(), true));
-        let colours = hot_cue_colors(&ext);
-        assert_eq!(colours.get(&(2, 1500)).map(|c| c.code), Some(Some(46)));
-        assert!(!colours.contains_key(&(0, 494)), "memory cues have no hot cue colour");
     }
 }

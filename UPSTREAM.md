@@ -27,6 +27,9 @@ below. Ported so far:
 - 33f66970, 23b948eb, 0346919f, 024ce470: read the legacy `.DAT` cue list (`PCOB`) for
   a track without an `.EXT`, honouring its declared count; the `library_kind` of
   bbd8a4d9.
+- 6b3dda25, 0a0b5a13: an uncoloured hot cue gets its slot's default colour in every
+  slot from A to P, and an uncoloured hot loop gets orange. Export Studio draws
+  with the same rule.
 
 Until 2026-12-01 a checksum audit (`check-upstream.mjs`, `upstream-sources.json`)
 held unchanged files byte-identical to that commit and recorded each deliberate

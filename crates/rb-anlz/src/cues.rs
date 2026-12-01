@@ -1,6 +1,6 @@
 //! Device cue lists populated from the master database, whose share files
 //! contain empty cue lists. Layout checked against rekordbox 7 USB exports.
-use crate::Section;
+use crate::{cue_colour, hot_cue_colour_index, Section};
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ExportCue {
@@ -19,6 +19,14 @@ pub struct ExportCue {
 impl ExportCue {
     pub fn slot(&self) -> u32 {
         u32::from(if self.kind >= 5 { self.kind - 1 } else { self.kind })
+    }
+
+    fn loops(&self) -> bool {
+        self.loop_time_ms.is_some_and(|out| out > self.time_ms)
+    }
+
+    fn device_rgb(&self) -> [u8; 3] {
+        cue_colour(hot_cue_colour_index(self.color_code, self.slot(), self.loops())).unwrap_or_default()
     }
 }
 
@@ -79,8 +87,7 @@ pub fn sections(cues: &[ExportCue], extended: bool) -> Vec<Section> {
                     put32(&mut entry, 40, u32::try_from(comment.len()).unwrap_or(u32::MAX));
                     entry[44..44 + comment.len()].copy_from_slice(&comment);
                     entry[44 + comment.len()] = cue.color_code;
-                    entry[45 + comment.len()..48 + comment.len()]
-                        .copy_from_slice(&export_colour(cue.color_code, cue.slot()));
+                    entry[45 + comment.len()..48 + comment.len()].copy_from_slice(&cue.device_rgb());
                 } else {
                     put32(&mut entry, 16, if cue.active_loop { 4 } else { 0 });
                     put32(&mut entry, 20, 0x10000);
@@ -107,91 +114,6 @@ pub fn sections(cues: &[ExportCue], extended: bool) -> Vec<Section> {
     out
 }
 
-// CDJ-3000 3.20 EP122 palette, file offset 0x1b55a58 (also at three
-// independent copies). Every previously measured export color matches it.
-const DEVICE_PALETTE: [[u8; 3]; 65] = [
-    [0x00, 0x00, 0x00],
-    [0x00, 0x00, 0xff],
-    [0x00, 0x1c, 0xff],
-    [0x00, 0x38, 0xff],
-    [0x00, 0x54, 0xff],
-    [0x00, 0x70, 0xff],
-    [0x00, 0x8c, 0xff],
-    [0x00, 0xa8, 0xff],
-    [0x00, 0xc4, 0xff],
-    [0x00, 0xe0, 0xff],
-    [0x00, 0xff, 0xff],
-    [0x00, 0xff, 0xe8],
-    [0x00, 0xff, 0xd1],
-    [0x00, 0xff, 0xba],
-    [0x00, 0xff, 0xa3],
-    [0x00, 0xff, 0x8c],
-    [0x00, 0xff, 0x75],
-    [0x00, 0xff, 0x5e],
-    [0x00, 0xff, 0x47],
-    [0x00, 0xff, 0x30],
-    [0x00, 0xff, 0x1a],
-    [0x00, 0xff, 0x00],
-    [0x1a, 0xff, 0x00],
-    [0x33, 0xff, 0x00],
-    [0x4d, 0xff, 0x00],
-    [0x66, 0xff, 0x00],
-    [0x80, 0xff, 0x00],
-    [0x99, 0xff, 0x00],
-    [0xb3, 0xff, 0x00],
-    [0xcc, 0xff, 0x00],
-    [0xe6, 0xff, 0x00],
-    [0xff, 0xff, 0x00],
-    [0xff, 0xe8, 0x00],
-    [0xff, 0xd1, 0x00],
-    [0xff, 0xba, 0x00],
-    [0xff, 0xa3, 0x00],
-    [0xff, 0x8c, 0x00],
-    [0xff, 0x75, 0x00],
-    [0xff, 0x5e, 0x00],
-    [0xff, 0x47, 0x00],
-    [0xff, 0x30, 0x00],
-    [0xff, 0x1a, 0x00],
-    [0xff, 0x00, 0x00],
-    [0xff, 0x00, 0x17],
-    [0xff, 0x00, 0x2e],
-    [0xff, 0x00, 0x45],
-    [0xff, 0x00, 0x5c],
-    [0xff, 0x00, 0x73],
-    [0xff, 0x00, 0x8a],
-    [0xff, 0x00, 0xa1],
-    [0xff, 0x00, 0xb8],
-    [0xff, 0x00, 0xcf],
-    [0xff, 0x00, 0xe6],
-    [0xff, 0x00, 0xff],
-    [0xe6, 0x00, 0xff],
-    [0xcc, 0x00, 0xff],
-    [0xb3, 0x00, 0xff],
-    [0x99, 0x00, 0xff],
-    [0x80, 0x00, 0xff],
-    [0x66, 0x00, 0xff],
-    [0x4d, 0x00, 0xff],
-    [0x33, 0x00, 0xff],
-    [0x1a, 0x00, 0xff],
-    [0, 0, 0],
-    [255, 255, 255],
-];
-
-/// The device RGB a player is sent for a hot cue's `ColorTableIndex`, as
-/// `PCO2` carries it after the colour code. `slot` is 1 for A; a code of 0
-/// gets the slot's default colour.
-pub fn export_colour(code: u8, slot: u32) -> [u8; 3] {
-    // Default colors read from rekordbox exports for A-D and I-L.
-    let default = match slot {
-        1 | 9 => 43,
-        2 | 10 => 8,
-        3 | 11 => 23,
-        4 | 12 => 60,
-        _ => 0,
-    };
-    DEVICE_PALETTE.get(usize::from(if code == 0 { default } else { code })).copied().unwrap_or([0; 3])
-}
-
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
@@ -208,11 +130,40 @@ mod tests {
             s
         });
         assert_eq!(actual, expected);
-        for (code, rgb) in crate::MEASURED_CUE_COLOURS.iter().skip(1) {
-            assert_eq!(export_colour(*code, 1), *rgb);
+    }
+
+    fn device_rgb(cue: ExportCue) -> [u8; 3] {
+        let lists = sections(&[cue], true);
+        lists[2].payload[45..48].try_into().unwrap()
+    }
+
+    #[test]
+    fn an_uncoloured_hot_cue_is_written_with_its_slot_default() {
+        let defaults = [
+            [255, 0, 23],
+            [0, 196, 255],
+            [51, 255, 0],
+            [77, 0, 255],
+            [0, 255, 48],
+            [255, 94, 0],
+            [0, 0, 255],
+            [255, 232, 0],
+        ];
+        for slot in 1_u8..=16 {
+            let kind = if slot <= 3 { slot } else { slot + 1 };
+            let uncoloured = ExportCue { kind, ..Default::default() };
+            assert_eq!(device_rgb(uncoloured.clone()), defaults[usize::from(slot - 1) % 8], "slot {slot}");
+            assert_eq!(device_rgb(ExportCue { color_code: 42, ..uncoloured }), [255, 0, 0], "slot {slot}");
         }
-        assert_eq!(export_colour(0, 1), [255, 0, 23]);
-        assert_eq!(export_colour(62, 1), [26, 0, 255]);
+    }
+
+    #[test]
+    fn an_uncoloured_hot_loop_is_written_orange() {
+        let hot_loop = ExportCue { kind: 6, time_ms: 1000, loop_time_ms: Some(2000), ..Default::default() };
+        assert_eq!(device_rgb(hot_loop.clone()), [255, 140, 0]);
+        assert_eq!(device_rgb(ExportCue { color_code: 42, ..hot_loop.clone() }), [255, 0, 0]);
+        let ends_at_its_start = ExportCue { loop_time_ms: Some(1000), ..hot_loop };
+        assert_eq!(device_rgb(ends_at_its_start), [0, 255, 48], "a loop must end after it starts");
     }
     #[test]
     fn exports_memory_loop_comments_colors_and_the_d_slot() {
