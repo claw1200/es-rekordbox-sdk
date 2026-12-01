@@ -26,10 +26,20 @@
     ]
   },
   "derivedFiles": {
+    "crates/rbl-anlz/src/lib.rs": {
+      "upstreamSha256": "5f879ad51118daece2608e133c1691bf1530cdef7ad215ff2a9d6f3772a2afd9",
+      "localSha256": "c841a300cffe963838b7ea3d19528b887af0948ed4fae47ad275f97790853736",
+      "reason": "Ports rbxport 33f66970, 23b948eb, 0346919f and 024ce470: reads the legacy DAT cue list (PCOB) for tracks without an EXT, honouring its declared count; ports the library_kind of bbd8a4d9."
+    },
+    "crates/rbl-anlz/tests/parse.rs": {
+      "upstreamSha256": "191389f0e6e47091802fba7b378a632493f4948d1fbf94a0e414a0a9746788d4",
+      "localSha256": "da33631738c70e25bbe30f8495fa8afe6417f7350714e303700e1898dd4e3427",
+      "reason": "Ports rbxport 33f66970, 23b948eb, 0346919f and 024ce470: reads the legacy DAT cue list (PCOB) for tracks without an EXT, honouring its declared count; ports the library_kind of bbd8a4d9."
+    },
     "crates/rbl-anlz/src/cues.rs": {
       "upstreamSha256": "ad313023fe8976e8b83caca570df7a8c9ac941950d4ed46468352d413a730ab5",
-      "localSha256": "1ae5b3d84774fd93ae1ae1f427a1b1dd8f2b113efb572056296aa06f4efd280f",
-      "reason": "Allow clippy::too_many_lines on sections(), which the workspace's pedantic lints flag on current clippy."
+      "localSha256": "45eb0c3664df05ea8cbc371ab57538eb9cb86c29eef04dd509ddaa2f75674e34",
+      "reason": "Allow clippy::too_many_lines on sections(), which the workspace's pedantic lints flag on current clippy. Ports rbxport 33f66970, 23b948eb, 0346919f and 024ce470: reads the legacy DAT cue list (PCOB) for tracks without an EXT, honouring its declared count; ports the library_kind of bbd8a4d9. Its memory-loop test writes an active loop as kind 0, as this baseline's export does."
     },
     "crates/rbl-core/Cargo.toml": {
       "upstreamSha256": "f32e4b131513aba2e4c7e3f3acd1b989343bafcf0cfe6ffd1fdf6c39b7496930",
@@ -93,8 +103,8 @@
     },
     "crates/rbl-db/tests/writes.rs": {
       "upstreamSha256": "1f24b35acf9c7ce1c469f8a090e3f4cc689a68ce20022205012a6e89f9045ad0",
-      "localSha256": "1e3048d12066d41af3588bb53d7e7efa79ff6ccba92e09753c4c248b7a867b7d",
-      "reason": "Find imported rows by folder with either separator, as FolderPath keeps Windows backslashes."
+      "localSha256": "5b28aa377175f84c2a12f44cf6be5b30bdc47ec84ae2e698c2b8194adf866dad",
+      "reason": "Find imported rows by folder with either separator, as FolderPath keeps Windows backslashes. Builds a CueEntry with the ported active_loop field."
     },
     "crates/rbl-index/tests/cloud_local_copy.rs": {
       "upstreamSha256": "dbc40bd8bf6bb11061e5155ab558c8adede063e1a1557bc9b6963bbf38a58b15",
