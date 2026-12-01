@@ -78,7 +78,7 @@ pub(crate) fn prepare(job: &Source) -> Result<Prepared, Error> {
         let cues =
             track.cues.as_ref().map(|cues| cues.iter().map(|cue| export_cue(cue, track.bpm_x100)).collect::<Vec<_>>());
         tracks.push(SourceTrack {
-            metadata: rbl_core::ExportMetadata {
+            metadata: rb_model::ExportMetadata {
                 track_number: track.metadata.track_number,
                 disc_number: track.metadata.disc_number,
                 bit_depth: track.metadata.bit_depth,

@@ -15,7 +15,8 @@ fs2 = "0.4"
 unicode-normalization = "0.1"
 rbl-audio = { path = "../rbl-audio" }
 tempfile = "3"
-rbl-core = { path = "../rbl-core" }
+rb-storage = { path = "../rb-storage" }
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
 rbl-pdb = { path = "../rbl-pdb" }
 rbl-onelibrary = { path = "../rbl-onelibrary" }
 rb-anlz = { path = "../rb-anlz" }
@@ -33,6 +34,6 @@ rbl-audio = { path = "../rbl-audio" }
 rbl-onelibrary = { path = "../rbl-onelibrary" }
 
 # `statfs`, for the type of a mounted test volume (`tests/removable_media.rs`).
-# Already in the lock through rbl-core.
+# Already in the lock through rb-storage.
 [target.'cfg(target_os = "macos")'.dev-dependencies]
 rustix = { version = "1", features = ["fs"] }

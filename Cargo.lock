@@ -614,7 +614,7 @@ name = "rb-anlz"
 version = "0.1.0"
 dependencies = [
  "dirs",
- "rbl-core",
+ "rb-model",
  "serde",
  "tempfile",
  "thiserror 2.0.21",
@@ -624,9 +624,6 @@ dependencies = [
 [[package]]
 name = "rb-audio"
 version = "0.1.0"
-dependencies = [
- "rbl-core",
-]
 
 [[package]]
 name = "rb-device"
@@ -688,7 +685,6 @@ dependencies = [
  "rb-anlz",
  "rb-device",
  "rb-model",
- "rbl-core",
  "rbl-export",
  "tempfile",
  "thiserror 2.0.21",
@@ -699,7 +695,8 @@ name = "rbl-audio"
 version = "1.9.0"
 dependencies = [
  "mp3lame-encoder",
- "rbl-core",
+ "rb-audio",
+ "rb-storage",
  "rubato",
  "serde",
  "symphonia",
@@ -709,27 +706,16 @@ dependencies = [
 ]
 
 [[package]]
-name = "rbl-core"
-version = "1.9.0"
-dependencies = [
- "chrono",
- "dirs",
- "rb-model",
- "rb-storage",
- "serde",
- "thiserror 2.0.21",
-]
-
-[[package]]
 name = "rbl-export"
 version = "1.9.0"
 dependencies = [
  "blake3",
+ "chrono",
  "fs2",
  "rb-anlz",
  "rb-model",
+ "rb-storage",
  "rbl-audio",
- "rbl-core",
  "rbl-onelibrary",
  "rbl-pdb",
  "rusqlite",
@@ -748,7 +734,8 @@ version = "1.9.0"
 dependencies = [
  "flate2",
  "rb-anlz",
- "rbl-core",
+ "rb-model",
+ "rb-storage",
  "rusqlite",
  "tempfile",
  "thiserror 2.0.21",

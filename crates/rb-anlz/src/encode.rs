@@ -28,7 +28,7 @@
 //! those is what rekordbox's own files hold; see the functions for the
 //! measurements.
 
-use rbl_core::FourCc;
+use rb_model::FourCc;
 
 use crate::write::{beat_grid_section, AnlzBuilder};
 use crate::{Anlz, Beat, Section};

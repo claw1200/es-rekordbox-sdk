@@ -161,7 +161,7 @@ fn annotated(name: &str) -> String {
 /// Ids are the stick-local ones an export assigns, not rekordbox's.
 #[derive(Debug, Clone, Default)]
 pub struct Track {
-    pub metadata: rbl_core::ExportMetadata,
+    pub metadata: rb_model::ExportMetadata,
     pub file_type: i64,
     pub year: i64,
     pub release_date: String,
@@ -495,11 +495,11 @@ impl Builder {
         std::fs::OpenOptions::new()
             .write(true)
             .open(&self.staged)
-            .and_then(|file| rbl_core::durable::flush(&file))
+            .and_then(|file| rb_storage::durable::flush(&file))
             .map_err(|e| std::io::Error::new(e.kind(), format!("could not flush the new database: {e}")))?;
-        rbl_core::durable::persist_new(self.staged, &self.target)
+        rb_storage::durable::persist_new(self.staged, &self.target)
             .map_err(|e| std::io::Error::new(e.kind(), format!("could not move the new database into place: {e}")))?;
-        rbl_core::durable::sync_dir(self.target.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new(".")))?;
+        rb_storage::durable::sync_dir(self.target.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new(".")))?;
         Ok(())
     }
 }

@@ -189,11 +189,11 @@ impl Manifest {
     pub fn save_at(&self, destination: &Path, root_name: &str) -> std::io::Result<()> {
         let path = destination.join(root_name).join("exportstudio/manifest.json");
         if let Some(parent) = path.parent() {
-            rbl_core::durable::create_dir_all(parent)?;
+            rb_storage::durable::create_dir_all(parent)?;
         }
         let bytes = serde_json::to_vec_pretty(self)
             .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
-        rbl_core::durable::write(&path, &bytes)?;
+        rb_storage::durable::write(&path, &bytes)?;
         Ok(())
     }
 }

@@ -35,7 +35,7 @@
 //! separation is what the name is based on.
 
 use crate::Section;
-use rbl_core::FourCc;
+use rb_model::FourCc;
 
 /// Milliseconds one entry covers, measured (see the module docs).
 pub const VOCAL_FRAME_MS: f64 = 1000.0 * 2048.0 / 44_100.0;

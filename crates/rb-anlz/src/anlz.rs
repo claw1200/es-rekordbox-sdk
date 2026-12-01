@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use rbl_core::FourCc;
+use rb_model::FourCc;
 
 #[derive(Debug, thiserror::Error)]
 pub enum AnlzError {

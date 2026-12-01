@@ -47,3 +47,18 @@ pub struct ExportMetadata {
     pub date_created: String,
     pub isrc: String,
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_fourcc_reads_as_its_tag() {
+        assert_eq!(FourCc::new(b"PQTZ").to_string(), "PQTZ");
+    }
+
+    #[test]
+    fn a_fourcc_that_is_not_text_reads_as_question_marks() {
+        assert_eq!(FourCc([0xff, 0xfe, 0xfd, 0xfc]).as_str(), "????");
+    }
+}

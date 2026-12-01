@@ -49,11 +49,11 @@ pub(crate) fn recheck() { REVISIONS.with(|r| { if let Some(map) = &mut *r.borrow
 
 pub fn reset_metrics() {
     METRICS.with(|m| *m.borrow_mut() = Metrics::default());
-    rbl_core::durable::reset_flush_cost();
+    rb_storage::durable::reset_flush_cost();
 }
 
 pub fn metrics() -> Metrics {
-    let flushes = rbl_core::durable::flush_cost();
+    let flushes = rb_storage::durable::flush_cost();
     Metrics {
         file_flushes: flushes.file_flushes,
         directory_flushes: flushes.directory_flushes,

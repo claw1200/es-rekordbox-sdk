@@ -393,7 +393,7 @@ fn an_edit_waits_for_a_write_in_progress_and_plans_against_its_result() {
         let before = device_library::read(dest.path(), format).unwrap();
         assert!(before.nodes.iter().all(|n| n.name != "Newer"));
 
-        let holding = rbl_core::durable::Publication::new(dest.path(), ".exportstudio-publication").unwrap();
+        let holding = rb_storage::durable::Publication::new(dest.path(), ".exportstudio-publication").unwrap();
         let (done, finished) = std::sync::mpsc::channel();
         let root = dest.path().to_path_buf();
         let editing = std::thread::spawn(move || {

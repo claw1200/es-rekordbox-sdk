@@ -111,12 +111,12 @@ pub struct MonoStream {
 /// symphonia decodes from it, zero for anything but an MP3 that rekordbox
 /// maps differently. Every time analysis writes (beats, cues, waveform
 /// columns) and every time read back for audio is on rekordbox's timeline,
-/// so decoding for either starts this much later. See [`rbl_core::mpeg`].
+/// so decoding for either starts this much later. See [`rb_audio::rekordbox_lead_frames`].
 fn rekordbox_lead(path: &Path, codec: symphonia::core::codecs::CodecType) -> i64 {
     if codec != symphonia::core::codecs::CODEC_TYPE_MP3 {
         return 0;
     }
-    std::fs::File::open(path).map_or(0, |mut file| rbl_core::mpeg::rekordbox_lead_frames(&mut file))
+    rb_audio::rekordbox_lead_frames(path)
 }
 
 impl MonoStream {
@@ -516,7 +516,7 @@ mod tests {
     fn an_mp3_is_decoded_on_rekordbox_s_timeline() {
         let dir = tempfile::tempdir().unwrap();
         let mp3 = lame_mp3(dir.path());
-        assert_eq!(rbl_core::mpeg::rekordbox_lead_frames(&mut std::fs::File::open(&mp3).unwrap()), 1152);
+        assert_eq!(rb_audio::rekordbox_lead_frames(&mp3), 1152);
         let raw = symphonia_mono(&mp3);
         let audio = decode_mono(&mp3, None).unwrap();
         // rekordbox plays the Info frame as a frame of silence; then the same

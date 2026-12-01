@@ -12,6 +12,7 @@
 //! index and writes only under the destination directory.
 
 pub mod device_import;
+mod time;
 pub mod device_library;
 pub mod estimate;
 pub mod ext_pdb;
@@ -108,7 +109,7 @@ const PAGE_SIZE: usize = 4096;
 /// One track to export.
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct SourceTrack {
-    pub metadata: rbl_core::ExportMetadata,
+    pub metadata: rb_model::ExportMetadata,
     /// None preserves analysis cue lists; Some replaces them with library cues.
     pub cues: Option<Vec<rb_anlz::cues::ExportCue>>,
     /// Existing device identity, supplied by reconciliation rather than callers.
@@ -935,7 +936,7 @@ pub struct ExportOptions<'a> {
     /// Additional settings images, relative to the export root, staged together.
     pub settings_files: &'a [(String, Vec<u8>)],
     pub cache: Option<&'a cache::PreparationCache>,
-    pub expected_volume: Option<&'a rbl_core::durable::VolumeIdentity>,
+    pub expected_volume: Option<&'a rb_storage::durable::VolumeIdentity>,
     /// Explicit integrity check bypasses receipt-only verification (slow).
     pub verify_all: bool,
     /// Add the selection to what the stick holds rather than make the stick
@@ -1010,11 +1011,11 @@ fn export_cancellable_inner(
     let contents = destination.join("Contents");
     let anlz_root = destination.join(root_name).join("USBANLZ");
     let db_dir = destination.join(root_name).join("rekordbox");
-    rbl_core::durable::create_dir_all(&contents)?;
-    rbl_core::durable::create_dir_all(&anlz_root)?;
-    rbl_core::durable::create_dir_all(&db_dir)?;
+    rb_storage::durable::create_dir_all(&contents)?;
+    rb_storage::durable::create_dir_all(&anlz_root)?;
+    rb_storage::durable::create_dir_all(&db_dir)?;
 
-    let publication = rbl_core::durable::Publication::new(destination, PUBLICATION)?;
+    let publication = rb_storage::durable::Publication::new(destination, PUBLICATION)?;
     placement::clean_up_interrupted_run(destination);
     if let Some(volume) = expected_volume { volume.check(destination)?; }
     let mut previous = Manifest::load(destination);
@@ -1844,7 +1845,7 @@ fn export_cancellable_inner(
         let ticked: Vec<u64> = playlists.iter().filter(|p| !p.folder && !p.device_only).map(|p| p.id).filter(|&id| id != 0 && id < reconcile::DEVICE_PLAYLIST_ID_BASE).collect();
         let kept = sync_record::read(destination).map(|r| r.timestamps).unwrap_or_default();
         let device_ids = playlists.iter().zip(&playlist_ids).map(|(p, id)| (p.id, *id)).collect();
-        let bytes = sync_record::render_with_ids(sync, &ticked, rbl_core::time::unix_millis(), &kept, &device_ids);
+        let bytes = sync_record::render_with_ids(sync, &ticked, crate::time::unix_millis(), &kept, &device_ids);
         for file in sync_record::FILES { std::fs::write(publication.stage().join(file.replacen("PIONEER/", &format!("{root_name}/"), 1)), &bytes).map_err(context(format!("Could not write {file}")))?; }
     }
 
@@ -1882,7 +1883,7 @@ fn export_cancellable_inner(
             return Err(ExportError::Conflict("Unrecognized export settings file".into()));
         }
         let path = publication.stage().join(root_name).join(name);
-        rbl_core::durable::write(&path, bytes)?;
+        rb_storage::durable::write(&path, bytes)?;
     }
     let mut manifest = Manifest {
         generation: Some(incremental::Generation {
@@ -1895,7 +1896,7 @@ fn export_cancellable_inner(
         db_id,
         baseline: Some(after),
         version: manifest::MANIFEST_VERSION,
-        written: rbl_core::time::now(),
+        written: crate::time::now(),
         tracks: recorded,
         playlists: playlists
             .iter()
@@ -1972,7 +1973,7 @@ fn export_cancellable_inner(
 fn publish(
     destination: &Path,
     root_name: &str,
-    publication: &rbl_core::durable::Publication,
+    publication: &rb_storage::durable::Publication,
     placement: &mut placement::Placement,
     files: &[PathBuf],
     manifest: &mut Manifest,
@@ -1984,7 +1985,7 @@ fn publish(
     publishing(0, files.len());
     incremental::timed(|| placement.make_durable_for_commit(), |metrics, ms| metrics.in_place_flush_ms += ms)?;
     if let Err(error) = publication.commit_retained_with_progress(files, &mut publishing) {
-        if rbl_core::durable::Publication::validation_pending(destination, PUBLICATION) {
+        if rb_storage::durable::Publication::validation_pending(destination, PUBLICATION) {
             if let Err(rollback) = publication.rollback() {
                 return Err(ExportError::Conflict(format!("Publication failed: {error}; recovery required: {rollback}")));
             }
@@ -2151,7 +2152,7 @@ fn device_analysis_file(
     // A DAT/EXT/2EX has one PPTH. Drop it by tag rather than by
     // decoded value, so a malformed legacy path cannot survive
     // alongside the replacement path.
-    parsed.sections.retain(|s| s.tag != rbl_core::FourCc::new(b"PPTH"));
+    parsed.sections.retain(|s| s.tag != rb_model::FourCc::new(b"PPTH"));
     parsed.sections.splice(0..0, path.sections);
     // Older RBXport analysis files predate the PVBR section. A
     // freshly initialized Pioneer DAT always writes it between
@@ -2162,7 +2163,7 @@ fn device_analysis_file(
         // Seek offsets from the source must never point into a
         // different encoding. Compatibility outputs are PCM or
         // CBR MP3, so they need no source VBR seek table.
-        parsed.sections.retain(|s| s.tag != rbl_core::FourCc::new(b"PVBR"));
+        parsed.sections.retain(|s| s.tag != rb_model::FourCc::new(b"PVBR"));
         parsed.sections.insert(1, rb_anlz::write::vbr_table_zero_section());
     }
     parsed.sections = parsed.sections.iter().map(rb_anlz::phrase::masked_for_export).collect();
@@ -2402,7 +2403,7 @@ fn build_pdb(tables: &PdbTables<'_>) -> Vec<u8> {
     let property = rbl_pdb::rows::PdbProperty {
         device_name: tables.device_name.to_owned(),
         contents: u32::try_from(tables.tracks.len()).unwrap_or(u32::MAX),
-        created_date: rbl_core::time::local_date(),
+        created_date: crate::time::local_date(),
         background_color: tables.background,
         ..rbl_pdb::rows::PdbProperty::default()
     };
@@ -2439,7 +2440,7 @@ pub fn create_library_with_root(
     if recovery_pending(destination) {
         return Err(ExportError::Conflict("This USB has an interrupted export. Recover it explicitly before creating a library.".into()));
     }
-    let publication = rbl_core::durable::Publication::new(destination, PUBLICATION)?;
+    let publication = rb_storage::durable::Publication::new(destination, PUBLICATION)?;
     let root_name = export_root_name_with(destination, preferred_root)?;
     let db_dir = destination.join(root_name).join("rekordbox");
     let legacy = db_dir.join("export.pdb").exists();
@@ -2454,11 +2455,11 @@ pub fn create_library_with_root(
         export_full(destination, &tracks, &playlists, my_tags, defaults, sync, &mut |_| {})?;
         return Ok(true);
     }
-    rbl_core::durable::create_dir_all(destination.join("Contents"))?;
-    rbl_core::durable::create_dir_all(destination.join(root_name).join("USBANLZ"))?;
-    rbl_core::durable::create_dir_all(&db_dir)?;
+    rb_storage::durable::create_dir_all(destination.join("Contents"))?;
+    rb_storage::durable::create_dir_all(destination.join(root_name).join("USBANLZ"))?;
+    rb_storage::durable::create_dir_all(&db_dir)?;
     let db_dir = publication.stage().join(root_name).join("rekordbox");
-    rbl_core::durable::create_dir_all(&db_dir)?;
+    rb_storage::durable::create_dir_all(&db_dir)?;
     let pdb = build_pdb(&PdbTables {
         tracks: &[],
         genres: &[],
@@ -2475,11 +2476,11 @@ pub fn create_library_with_root(
         background: 0,
         menus: defaults,
     });
-    rbl_core::durable::write(&db_dir.join("export.pdb"), &pdb)?;
+    rb_storage::durable::write(&db_dir.join("export.pdb"), &pdb)?;
     // The library's tags go on even a stick with no tracks [OBS 7.2.11:
     // the blank stick's `exportExt.pdb` held all 99].
     let master_db_id = my_tag_master_db_id(sync);
-    rbl_core::durable::write(&db_dir.join("exportExt.pdb"), &ext_pdb::build(my_tags, &[], master_db_id))?;
+    rb_storage::durable::write(&db_dir.join("exportExt.pdb"), &ext_pdb::build(my_tags, &[], master_db_id))?;
     write_one_library(&db_dir, &[], &[], &[], &[], &[], my_tags, defaults, master_db_id, &snapshot::Snapshot::default(), None)?;
     let files = staged_files(publication.stage(), &[])?;
     publication.commit(&files)?;
@@ -2498,7 +2499,7 @@ fn my_tag_master_db_id(sync: Option<&SyncSource>) -> u32 {
 
 /// The subset of a track `exportLibrary.db` needs.
 struct OneLibraryTrack {
-    metadata: rbl_core::ExportMetadata,
+    metadata: rb_model::ExportMetadata,
     cues: Option<Vec<rb_anlz::cues::ExportCue>>,
     year: u16, release_date: String, bitrate: u32, sample_rate: u32,
     export_id: u32,
@@ -2684,9 +2685,9 @@ fn write_one_library(
             builder.add_history_track(history.id, i64::from(*id), i64::try_from(position + 1).unwrap_or(0)).map_err(|e| one_library_error(&e))?;
         }
     }
-    let created = rbl_core::time::local_date();
+    let created = crate::time::local_date();
     builder.finish(&settings.device_name, &created, master_db_id).map_err(|e| one_library_error(&e))?;
-    rbl_core::durable::replace(&staged, &path).map_err(|e| ExportError::OneLibrary(format!("could not stage it: {e}")))?;
+    rb_storage::durable::replace(&staged, &path).map_err(|e| ExportError::OneLibrary(format!("could not stage it: {e}")))?;
     Ok(())
 }
 
@@ -2799,7 +2800,7 @@ fn copy_data_observed(from: &Path, to: &Path, durable: bool, progress: &mut dyn 
             total += chunk.len() as u64;
             let _ = ack.send(total);
         }
-        if durable { rbl_core::durable::flush(&target)?; }
+        if durable { rb_storage::durable::flush(&target)?; }
         Ok(total)
     });
     let read_result = (|| -> std::io::Result<()> {
@@ -2827,7 +2828,7 @@ fn copy_data_observed(from: &Path, to: &Path, durable: bool, progress: &mut dyn 
     read_result?;
     if !progress(written, total) { return Err(std::io::Error::new(std::io::ErrorKind::Interrupted, "Export stopped")); }
     staging.persist(to).map_err(|e| e.error)?;
-    if durable { rbl_core::durable::sync_dir(parent)?; }
+    if durable { rb_storage::durable::sync_dir(parent)?; }
     Ok((written, hash))
 }
 
@@ -2841,7 +2842,7 @@ const COPY_BUFFER: usize = 1 << 20;
 /// The files rekordbox copies from its own settings directory to every
 /// stick it exports to: the player and mixer "My Settings" and the DJ
 /// profile [OBS 7.2.11, byte-identical to the files in
-/// `rbl_core::paths::rekordbox_settings_dir`].
+/// rekordbox's settings directory].
 pub const MY_SETTINGS_FILES: [&str; 4] = ["MYSETTING.DAT", "MYSETTING2.DAT", "DJMMYSETTING.DAT", "djprofile.nxs"];
 
 /// Puts the My Settings files from `source` on the stick, as rekordbox
@@ -2858,7 +2859,7 @@ pub fn copy_my_settings(destination: &Path, source: &Path) -> Result<usize> {
         if !from.is_file() || to.exists() {
             continue;
         }
-        rbl_core::durable::create_dir_all(&pioneer)?;
+        rb_storage::durable::create_dir_all(&pioneer)?;
         copy_data(&from, &to)?;
         written += 1;
     }
@@ -2932,18 +2933,18 @@ const PUBLICATION: &str = ".exportstudio-publication";
 /// unusable until it was reformatted (#229). Instead the interrupted export
 /// is settled around those writes, finished or rolled back depending on
 /// which generation the other writer saw (see
-/// `rbl_core::durable::Publication::set_aside`), and its journal is set aside
+/// `rb_storage::durable::Publication::set_aside`), and its journal is set aside
 /// under `exportstudio/recovered-<ms>/` in the library root, so the next export
 /// starts from the device as it is now.
 pub fn recovery_pending(destination: &Path) -> bool { destination.join(PUBLICATION).exists() }
 
 pub fn recover(destination: &Path) -> std::io::Result<()> {
-    match rbl_core::durable::Publication::recover(destination, PUBLICATION) {
-        Err(error) if rbl_core::durable::is_device_changed(&error) && (rbl_core::durable::Publication::validation_pending(destination, PUBLICATION) || destination.join(PUBLICATION).join(".moves.json").exists()) => return Err(error),
-        Err(error) if rbl_core::durable::is_device_changed(&error) => {
+    match rb_storage::durable::Publication::recover(destination, PUBLICATION) {
+        Err(error) if rb_storage::durable::is_device_changed(&error) && (rb_storage::durable::Publication::validation_pending(destination, PUBLICATION) || destination.join(PUBLICATION).join(".moves.json").exists()) => return Err(error),
+        Err(error) if rb_storage::durable::is_device_changed(&error) => {
             let root_name = export_root_name(destination).unwrap_or("PIONEER");
-            let keep = destination.join(root_name).join(format!("exportstudio/recovered-{}", rbl_core::time::unix_millis()));
-            if let Some(theirs) = rbl_core::durable::Publication::set_aside(destination, PUBLICATION, &keep)? {
+            let keep = destination.join(root_name).join(format!("exportstudio/recovered-{}", crate::time::unix_millis()));
+            if let Some(theirs) = rb_storage::durable::Publication::set_aside(destination, PUBLICATION, &keep)? {
                 tracing::warn!(
                     device = %destination.display(),
                     kept = %keep.display(),
@@ -2956,15 +2957,15 @@ pub fn recover(destination: &Path) -> std::io::Result<()> {
         }
         other => other,
     }?;
-    if rbl_core::durable::Publication::validation_pending(destination, PUBLICATION) {
+    if rb_storage::durable::Publication::validation_pending(destination, PUBLICATION) {
         // The public verify entry point recovers first; calling it here would
         // recurse into this pending validation. Read independently, unlocked.
         let check = verification::verify(destination);
         if !check.as_ref().is_ok_and(VerifyReport::is_ok) {
-            rbl_core::durable::Publication::rollback_pending(destination, PUBLICATION)?;
+            rb_storage::durable::Publication::rollback_pending(destination, PUBLICATION)?;
             return Err(std::io::Error::other("Interrupted export did not verify; previous generation restored"));
         }
-        rbl_core::durable::Publication::finalize_pending(destination, PUBLICATION)?;
+        rb_storage::durable::Publication::finalize_pending(destination, PUBLICATION)?;
     }
     Ok(())
 }
@@ -2975,7 +2976,7 @@ pub fn recover(destination: &Path) -> std::io::Result<()> {
 /// The directory listing is not that name on a stick mounted by macOS:
 /// its FAT32 and exFAT drivers list every name in NFD while the export
 /// writes NFC (`fat_safe`), and a FAT32 stick then refuses to rename the
-/// file by its listed name [OBS 2026-10-08; see `rbl_core::durable`]. So a
+/// file by its listed name [OBS 2026-10-08; see `rb_storage::durable`]. So a
 /// listed path is published as the one of `named` it matches in NFC, which
 /// is how the databases name it, and in NFC when it matches none.
 fn staged_files(root: &Path, named: &[&str]) -> std::io::Result<Vec<PathBuf>> {
@@ -2997,7 +2998,7 @@ fn staged_files(root: &Path, named: &[&str]) -> std::io::Result<Vec<PathBuf>> {
         .iter()
         .map(|path| {
             let path = PathBuf::from(path.trim_start_matches('/'));
-            (rbl_core::durable::nfc_path(&path), path)
+            (rb_storage::durable::nfc_path(&path), path)
         })
         .collect();
     let mut files = Vec::new();
@@ -3006,7 +3007,7 @@ fn staged_files(root: &Path, named: &[&str]) -> std::io::Result<Vec<PathBuf>> {
         .into_iter()
         .filter(|p| p != Path::new(".moves.json"))
         .map(|listed| {
-            let nfc = rbl_core::durable::nfc_path(&listed);
+            let nfc = rb_storage::durable::nfc_path(&listed);
             named.get(&nfc).cloned().unwrap_or(nfc)
         })
         .collect();

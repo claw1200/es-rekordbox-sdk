@@ -23,7 +23,7 @@
 //! rbx copies each file to a temporary name in the destination folder,
 //! flushes it, compares it byte for byte with the stick's file, and only
 //! then gives it its name, with a rename that refuses to replace anything
-//! ([`rbl_core::durable::persist_new`]). [`Copies::roll_back`] removes what
+//! ([`rb_storage::durable::persist_new`]). [`Copies::roll_back`] removes what
 //! a failed import copied, and only that.
 
 use std::io::Read;
@@ -142,7 +142,7 @@ impl Copies {
         }
         // The Music folder may be on an exFAT drive, where macOS has no
         // F_FULLFSYNC: `durable::flush` falls back to fsync there.
-        rbl_core::durable::flush(temp.as_file())?;
+        rb_storage::durable::flush(temp.as_file())?;
         if !same_bytes(source, temp.path())? {
             return Err(std::io::Error::other(format!("the copy of {} did not match the device's file", source.display())));
         }
@@ -150,8 +150,8 @@ impl Copies {
             .map(|n| if n == 0 { parent.join(&name) } else { parent.join(numbered(&name, n)) })
             .find(|target| target.symlink_metadata().is_err())
             .ok_or_else(|| std::io::Error::other(format!("no free name for {name}")))?;
-        rbl_core::durable::persist_new(temp.into_temp_path(), &target)?;
-        rbl_core::durable::sync_dir(parent)?;
+        rb_storage::durable::persist_new(temp.into_temp_path(), &target)?;
+        rb_storage::durable::sync_dir(parent)?;
         self.files.push(target.clone());
         Ok(target)
     }
@@ -211,7 +211,7 @@ impl Copies {
                 _ => break,
             }
         }
-        rbl_core::durable::create_dir_all(dir)?;
+        rb_storage::durable::create_dir_all(dir)?;
         self.dirs.extend(missing.into_iter().rev());
         Ok(())
     }

@@ -222,13 +222,13 @@ fn attribute<'a>(tag: &'a str, name: &str) -> Option<&'a str> {
 /// record there gave the playlists that are still ticked.
 pub fn write(destination: &Path, source: &SyncSource, ticked: &[u64], synced_at_ms: u64) -> std::io::Result<()> {
     crate::recover(destination)?;
-    let publication = rbl_core::durable::Publication::new(destination, ".exportstudio-publication")?;
+    let publication = rb_storage::durable::Publication::new(destination, ".exportstudio-publication")?;
     let kept = read(destination).map(|r| r.timestamps).unwrap_or_default();
     let bytes = render(source, ticked, synced_at_ms, &kept);
     for file in FILES {
         let path = publication.stage().join(file);
-        if let Some(parent) = path.parent() { rbl_core::durable::create_dir_all(parent)?; }
-        rbl_core::durable::write(&path, &bytes)?;
+        if let Some(parent) = path.parent() { rb_storage::durable::create_dir_all(parent)?; }
+        rb_storage::durable::write(&path, &bytes)?;
     }
     publication.commit(&FILES.map(std::path::PathBuf::from))?;
     Ok(())
