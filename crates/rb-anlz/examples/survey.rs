@@ -1,5 +1,5 @@
 //! READ-ONLY survey of the installed library's ANLZ files.
-//! `cargo run --release -p rbl-anlz --example survey -- [max_files]`
+//! `cargo run --release -p rb-anlz --example survey -- [max_files]`
 #![allow(clippy::pedantic, clippy::print_stdout, clippy::unwrap_used, clippy::expect_used)]
 
 use std::collections::BTreeMap;
@@ -32,7 +32,7 @@ fn main() {
     for path in files.iter().take(limit) {
         let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_uppercase();
         *by_ext.entry(ext).or_default() += 1;
-        match rbl_anlz::Anlz::read(path) {
+        match rb_anlz::Anlz::read(path) {
             Ok(anlz) => {
                 parsed += 1;
                 for section in &anlz.sections {

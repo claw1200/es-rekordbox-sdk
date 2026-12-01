@@ -318,7 +318,7 @@ pub fn load_analysis(track: &SourceTrack) -> Result<Vec<(String, Vec<u8>)>> {
         match std::fs::read(&path) {
             Ok(bytes) => {
                 read_bytes(&path, bytes.len() as u64);
-                rbl_anlz::parse(&bytes).map_err(|e| std::io::Error::other(format!("Invalid analysis {}: {e}", path.display())))?;
+                rb_anlz::parse(&bytes).map_err(|e| std::io::Error::other(format!("Invalid analysis {}: {e}", path.display())))?;
                 files.push((ext.to_owned(), bytes));
             }
             Err(e) if e.kind() == std::io::ErrorKind::NotFound && ext != "DAT" => {},

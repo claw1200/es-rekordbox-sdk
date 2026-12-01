@@ -1,25 +1,4 @@
-//! Reader and writer for rekordbox ANLZ analysis files (`.DAT`, `.EXT`, `.2EX`).
-//!
-//! A file is a `PMAI` header followed by type-tagged sections. Each section is
-//! `fourcc`, `len_header`, `len_tag`, then **tag-specific header fields up to
-//! `len_header`**, then the payload.
-//!
-//! That middle part is easy to get wrong: `len_header` differs per tag (16 for
-//! `PPTH`, 20 for `PWAV`, 24 for `PQTZ`, 14 for `PWVC`), and the fields it holds
-//! are the ones a naive reader expects to find at the start of the body. Reading
-//! them from the body instead silently consumes the first bytes of real data.
-//!
-//! To make that impossible, every section keeps its raw framing — the header
-//! bytes and the payload exactly as they appeared — and decoded values are
-//! derived from those. Re-emitting a parsed file therefore reproduces it byte
-//! for byte, including tags we cannot author ourselves.
-
-pub mod cues;
-pub mod encode;
-pub mod grid;
-pub mod phrase;
-pub mod vocal;
-pub mod write;
+//! A file's sections: parsing and rendering them, and the cue entries and colour tables they carry.
 
 use std::path::{Path, PathBuf};
 
@@ -50,11 +29,6 @@ pub enum AnlzError {
 }
 
 pub type Result<T> = std::result::Result<T, AnlzError>;
-
-pub use encode::{author, author_with_overview, share_tree_ppth, AnalysisFiles, BandColumn, Existing};
-pub use phrase::{Mood, Phrase, PhraseEdit, SongStructure};
-pub use vocal::{VOCAL_FRAME_MS, VOCAL_MAX};
-pub use write::AnlzBuilder;
 
 /// Bytes of section framing before the tag-specific header fields.
 pub const SECTION_FRAME: usize = 12;
@@ -630,7 +604,7 @@ impl Anlz {
 
     /// Re-emits the file exactly as parsed.
     pub fn to_bytes(&self) -> Vec<u8> {
-        write::render(&self.header_extra, &self.sections)
+        crate::write::render(&self.header_extra, &self.sections)
     }
 
     /// Whether this file carries extended beat data. Its payload contains an
@@ -663,9 +637,9 @@ impl Anlz {
         }
         let mut sections = self.sections.clone();
         if let Some(slot) = sections.get_mut(at) {
-            *slot = write::extended_grid_empty_section();
+            *slot = crate::write::extended_grid_empty_section();
         }
-        Some(write::render(&self.header_extra, &sections))
+        Some(crate::write::render(&self.header_extra, &sections))
     }
 
     /// Preserve extended payload only when its old-grid checksum, endpoints,
@@ -716,7 +690,7 @@ impl Anlz {
         let mut next = self.clone();
         let slot = next.sections.get_mut(at)?;
         if slot.header.len() < 36 {
-            *slot = write::extended_grid_empty_section();
+            *slot = crate::write::extended_grid_empty_section();
         } else {
             slot.header.get_mut(8..36)?.fill(0);
             if preserve {
@@ -749,7 +723,7 @@ impl Anlz {
     /// order in a freshly initialized DAT [OBS].
     #[must_use]
     pub fn with_beat_grid(&self, beats: &[Beat]) -> Vec<u8> {
-        let replacement = write::beat_grid_section(beats);
+        let replacement = crate::write::beat_grid_section(beats);
         let mut sections = self.sections.clone();
         if let Some(at) = sections.iter().position(|s| s.tag == FourCc::new(b"PQTZ")) {
             sections[at] = replacement;
@@ -760,7 +734,7 @@ impl Anlz {
                 .count();
             sections.insert(after_required_prefix, replacement);
         }
-        write::render(&self.header_extra, &sections)
+        crate::write::render(&self.header_extra, &sections)
     }
 }
 
@@ -787,7 +761,7 @@ mod grid_offset_tests {
         }];
         let original = Anlz {
             header_extra: vec![0; 16],
-            sections: vec![write::beat_grid_section(&beats)],
+            sections: vec![crate::write::beat_grid_section(&beats)],
         };
         let before = original.to_bytes();
         for offset in [234, -467, i16::MIN, i16::MAX, 0] {

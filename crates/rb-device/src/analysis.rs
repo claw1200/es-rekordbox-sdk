@@ -58,8 +58,8 @@ impl Device {
 
 #[cfg(test)]
 mod tests {
-    use rbl_anlz::cues::{sections, ExportCue};
-    use rbl_anlz::AnlzBuilder;
+    use rb_anlz::cues::{sections, ExportCue};
+    use rb_anlz::AnlzBuilder;
 
     use super::*;
 

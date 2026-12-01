@@ -1,10 +1,10 @@
 //! Static-reference save vectors: the payload is opaque and must survive
 //! beat-number-only changes, but cannot survive timing/tempo changes.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
-use rbl_anlz::{parse, Beat};
-use rbl_anlz::write::AnlzBuilder;
+use rb_anlz::{parse, Beat};
+use rb_anlz::write::AnlzBuilder;
 use rbl_core::FourCc;
-fn fixture() -> (rbl_anlz::Anlz, Vec<Beat>) {
+fn fixture() -> (rb_anlz::Anlz, Vec<Beat>) {
     let beats = vec![Beat {beat_number:1,tempo_x100:12000,time_ms:0},Beat {beat_number:2,tempo_x100:12000,time_ms:500}];
     let mut header = vec![0;44];
     for (at,value) in [(4,0x0100_0002_u32),(12,(1<<16)|0x2ee0),(16,0),(20,(2<<16)|0x2ee0),(24,500),(28,2),(32,24503)] { header[at..at+4].copy_from_slice(&value.to_be_bytes()); }

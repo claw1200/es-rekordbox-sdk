@@ -5,7 +5,7 @@
 //! files. A USB export's `PCO2` tags are the last place a colour could be
 //! recorded outside the binary — a player has to draw them from something.
 //!
-//! `cargo run -p rbl-anlz --example cue_colours -- <USBANLZ dir>`
+//! `cargo run -p rb-anlz --example cue_colours -- <USBANLZ dir>`
 #![allow(clippy::pedantic, clippy::print_stdout, clippy::unwrap_used, clippy::expect_used)]
 
 use std::path::PathBuf;
@@ -22,7 +22,7 @@ fn main() {
 
     for path in &files {
         let Ok(bytes) = std::fs::read(path) else { continue };
-        let Ok(file) = rbl_anlz::parse(&bytes) else { continue };
+        let Ok(file) = rb_anlz::parse(&bytes) else { continue };
         for section in &file.sections {
             let tag = section.tag.as_str();
             if tag != "PCO2" && tag != "PCOB" {

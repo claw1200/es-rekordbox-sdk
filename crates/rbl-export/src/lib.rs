@@ -110,7 +110,7 @@ const PAGE_SIZE: usize = 4096;
 pub struct SourceTrack {
     pub metadata: rbl_core::ExportMetadata,
     /// None preserves analysis cue lists; Some replaces them with library cues.
-    pub cues: Option<Vec<rbl_anlz::cues::ExportCue>>,
+    pub cues: Option<Vec<rb_anlz::cues::ExportCue>>,
     /// Existing device identity, supplied by reconciliation rather than callers.
     pub device: Option<DeviceTrack>,
     /// `djmdContent.ID`, or 0 for a file that is not in the library. This is
@@ -2138,16 +2138,16 @@ fn device_analysis_file(
     audio_path: &str,
     offset: Option<(ConvertedAudio, &dyn AudioConverter)>,
     transcoded: bool,
-    cues: Option<&[rbl_anlz::cues::ExportCue]>,
+    cues: Option<&[rb_anlz::cues::ExportCue]>,
 ) -> std::io::Result<Vec<u8>> {
     let shifted;
     let bytes = match offset {
         Some((made, converter)) => { shifted = converter.shift_analysis(extension, bytes, made.offset_ms)?; &shifted }
         None => bytes,
     };
-    let mut parsed = rbl_anlz::parse(bytes).map_err(|e| std::io::Error::other(e.to_string()))?;
-    let path_bytes = rbl_anlz::AnlzBuilder::new().path(audio_path).finish();
-    let path = rbl_anlz::parse(&path_bytes).map_err(|e| std::io::Error::other(e.to_string()))?;
+    let mut parsed = rb_anlz::parse(bytes).map_err(|e| std::io::Error::other(e.to_string()))?;
+    let path_bytes = rb_anlz::AnlzBuilder::new().path(audio_path).finish();
+    let path = rb_anlz::parse(&path_bytes).map_err(|e| std::io::Error::other(e.to_string()))?;
     // A DAT/EXT/2EX has one PPTH. Drop it by tag rather than by
     // decoded value, so a malformed legacy path cannot survive
     // alongside the replacement path.
@@ -2163,20 +2163,20 @@ fn device_analysis_file(
         // different encoding. Compatibility outputs are PCM or
         // CBR MP3, so they need no source VBR seek table.
         parsed.sections.retain(|s| s.tag != rbl_core::FourCc::new(b"PVBR"));
-        parsed.sections.insert(1, rbl_anlz::write::vbr_table_zero_section());
+        parsed.sections.insert(1, rb_anlz::write::vbr_table_zero_section());
     }
-    parsed.sections = parsed.sections.iter().map(rbl_anlz::Section::with_export_phrase_mask).collect();
+    parsed.sections = parsed.sections.iter().map(rb_anlz::phrase::masked_for_export).collect();
     // Analysis written before issue #278 put whiteness bits in
     // `PWV2` and zero-height preview columns, neither of which
     // rekordbox writes; a Nexus player (XDJ-1000MK2) then rejects
     // the track's whole preview, and with it the detail waveform
     // and hot-cue markers on load. rekordbox-written `PWAV` and
     // `PWV2` pass through unchanged.
-    parsed.sections = parsed.sections.iter().map(rbl_anlz::encode::with_device_preview).collect();
+    parsed.sections = parsed.sections.iter().map(rb_anlz::encode::with_device_preview).collect();
     if let Some(cues) = cues {
         if extension == "DAT" || extension == "EXT" {
             parsed.sections.retain(|s| !s.is_cue_list());
-            parsed.sections.extend(rbl_anlz::cues::sections(cues, extension == "EXT"));
+            parsed.sections.extend(rb_anlz::cues::sections(cues, extension == "EXT"));
         }
     }
     Ok(parsed.to_bytes())
@@ -2499,7 +2499,7 @@ fn my_tag_master_db_id(sync: Option<&SyncSource>) -> u32 {
 /// The subset of a track `exportLibrary.db` needs.
 struct OneLibraryTrack {
     metadata: rbl_core::ExportMetadata,
-    cues: Option<Vec<rbl_anlz::cues::ExportCue>>,
+    cues: Option<Vec<rb_anlz::cues::ExportCue>>,
     year: u16, release_date: String, bitrate: u32, sample_rate: u32,
     export_id: u32,
     library_id: u64,

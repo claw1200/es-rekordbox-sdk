@@ -59,11 +59,9 @@ and recovery requests. The export engine no longer searches the host for setting
 `rb-usb::Options` supplies the directory explicitly, and settings are staged in
 the recoverable publication instead of copied afterward.
 
-`rbl-anlz` is the only ANLZ codec: it parses and renders files, beat grids and cue
-lists. `rb-anlz` builds on it with file location, waveform interpretation, waveform
-tags from Export Studio's analysis, `PSSI` reading and writing, and the timeline
-shift. Before the old `rb-anlz` parser was removed, both read 3,005 files of a real
-library with no differences, and every write produced the same bytes as before.
+`rb-anlz` is the only ANLZ codec. It absorbed rbxport's `rbl-anlz` on 2026-12-01; before
+the old `rb-anlz` parser was removed, both read 3,005 files of a real library with no
+differences, and every write produced the same bytes as before.
 
 ## Job and Sync Contract
 

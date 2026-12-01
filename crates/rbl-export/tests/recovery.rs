@@ -24,7 +24,7 @@ fn tracks(src: &Path) -> Vec<SourceTrack> {
                 title: format!("Track {i}"),
                 artist: "Björk".into(),
                 album: "Album".into(),
-                analysis: vec![("DAT".into(), rbl_anlz::AnlzBuilder::new().path("/x.mp3").finish())],
+                analysis: vec![("DAT".into(), rb_anlz::AnlzBuilder::new().path("/x.mp3").finish())],
                 ..Default::default()
             }
         })

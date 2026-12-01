@@ -57,8 +57,8 @@ fn analyse_author_export_and_read_it_back() {
 
     // 2. The grid and waveform an analyser would find: a beat every 468.75 ms, loud on each click.
     let audio = rbl_audio::decode_mono(&audio_path, None).unwrap();
-    let beats: Vec<rbl_anlz::Beat> = (0..40u16)
-        .map(|index| rbl_anlz::Beat {
+    let beats: Vec<rb_anlz::Beat> = (0..40u16)
+        .map(|index| rb_anlz::Beat {
             beat_number: index % 4 + 1,
             tempo_x100: 12800,
             time_ms: u32::from(index) * 46875 / 100,
@@ -67,7 +67,7 @@ fn analyse_author_export_and_read_it_back() {
     let preview: Vec<u8> = (0..400).map(|column| if column % 10 == 0 { 0b1111_1111 } else { 0b0010_0011 }).collect();
 
     // 3. Author analysis files from it.
-    let mut builder = rbl_anlz::AnlzBuilder::new();
+    let mut builder = rb_anlz::AnlzBuilder::new();
     builder
         .path(&audio_path.to_string_lossy())
         .beat_grid(&beats)
@@ -76,7 +76,7 @@ fn analyse_author_export_and_read_it_back() {
     let dat = builder.finish();
 
     // The authored file must be readable by our own parser.
-    let parsed = rbl_anlz::parse(&dat).unwrap();
+    let parsed = rb_anlz::parse(&dat).unwrap();
     assert_eq!(parsed.beat_grid().unwrap().len(), beats.len());
     assert_eq!(parsed.waveform(b"PWAV").unwrap().1.len(), preview.len());
     assert_eq!(parsed.to_bytes(), dat, "authored files must round-trip exactly");
@@ -117,7 +117,7 @@ fn analyse_author_export_and_read_it_back() {
 
     // And the analysis the database points at must parse.
     let anlz_on_stick = dest.path().join(rows[0].analyze_path.trim_start_matches('/'));
-    let reread = rbl_anlz::Anlz::read(&anlz_on_stick).unwrap();
+    let reread = rb_anlz::Anlz::read(&anlz_on_stick).unwrap();
     assert_eq!(reread.beat_grid().unwrap().len(), beats.len());
 }
 

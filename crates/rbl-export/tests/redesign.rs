@@ -10,9 +10,9 @@ fn track(root: &Path, id: u64) -> SourceTrack {
     std::fs::write(&source, vec![id as u8; 8192]).unwrap();
     let base = root.join(format!("analysis-{id}/ANLZ0000.DAT"));
     std::fs::create_dir_all(base.parent().unwrap()).unwrap();
-    let mut dat = rbl_anlz::AnlzBuilder::new();
+    let mut dat = rb_anlz::AnlzBuilder::new();
     dat.path("/original.mp3").waveform_preview(b"PWAV", &[4, 8, 12]).beat_grid(&[
-        rbl_anlz::Beat { beat_number: 1, tempo_x100: 12800, time_ms: 0 },
+        rb_anlz::Beat { beat_number: 1, tempo_x100: 12800, time_ms: 0 },
     ]);
     std::fs::write(&base, dat.finish()).unwrap();
     SourceTrack { id, source_path: source, title: format!("Track {id}"), artist: "Artist".into(),
@@ -50,7 +50,7 @@ fn changed_analysis_does_not_copy_audio_and_only_reads_its_source_bundle() {
     let tracks = vec![track(source.path(), 1), track(source.path(), 2)];
     run(usb.path(), &tracks, &playlists(vec![0, 1]));
     let base = tracks[0].analysis_source.as_ref().unwrap();
-    let mut dat = rbl_anlz::AnlzBuilder::new(); dat.path("/original.mp3").waveform_preview(b"PWAV", &[20, 21]);
+    let mut dat = rb_anlz::AnlzBuilder::new(); dat.path("/original.mp3").waveform_preview(b"PWAV", &[20, 21]);
     std::fs::write(base, dat.finish()).unwrap();
     let changed = run(usb.path(), &tracks, &playlists(vec![0, 1]));
     assert_eq!(changed.bytes_copied, 0); assert_eq!(changed.metrics.audio_bytes_read, 0);
@@ -124,8 +124,8 @@ fn three_destinations_share_one_conversion_and_warm_syncs_do_not_probe() {
     let flac = source.path().join("source.flac"); std::fs::copy(fixture, &flac).unwrap();
     audio.source_path = flac; audio.sample_rate = 96_000; audio.duration_sec = 2;
     let base = audio.analysis_source.as_ref().unwrap();
-    let mut analysis = rbl_anlz::parse(&std::fs::read(base).unwrap()).unwrap();
-    let mut seek = rbl_anlz::write::vbr_table_zero_section();
+    let mut analysis = rb_anlz::parse(&std::fs::read(base).unwrap()).unwrap();
+    let mut seek = rb_anlz::write::vbr_table_zero_section();
     seek.payload.fill(42);
     analysis.sections.push(seek);
     std::fs::write(base, analysis.to_bytes()).unwrap();
@@ -144,7 +144,7 @@ fn three_destinations_share_one_conversion_and_warm_syncs_do_not_probe() {
         assert!(rbl_export::verify(device.path()).unwrap().is_ok());
         let manifest = Manifest::load(device.path()).unwrap();
         let dat = device.path().join(manifest.tracks[0].anlz_dir.trim_start_matches('/')).join("ANLZ0000.DAT");
-        let analysis = rbl_anlz::parse(&std::fs::read(dat).unwrap()).unwrap();
+        let analysis = rb_anlz::parse(&std::fs::read(dat).unwrap()).unwrap();
         let seek = analysis.section(b"PVBR").unwrap();
         assert!(seek.header.iter().chain(&seek.payload).all(|b| *b == 0));
         let report = rbl_export::export_with_options(device.path(), std::slice::from_ref(&audio), &playlists(vec![0]), &[],

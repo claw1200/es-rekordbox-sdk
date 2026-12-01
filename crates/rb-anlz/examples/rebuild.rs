@@ -3,7 +3,7 @@
 //! Byte-identical output proves the reader lost nothing and the writer adds
 //! nothing — the property an export depends on.
 //!
-//! `cargo run --release -p rbl-anlz --example rebuild -- [count]`
+//! `cargo run --release -p rb-anlz --example rebuild -- [count]`
 #![allow(clippy::pedantic, clippy::print_stdout, clippy::unwrap_used, clippy::expect_used)]
 
 use std::collections::BTreeMap;
@@ -28,7 +28,7 @@ fn main() {
 
     for path in &files {
         let Ok(original) = std::fs::read(path) else { failed += 1; continue };
-        let Ok(parsed) = rbl_anlz::parse(&original) else { failed += 1; continue };
+        let Ok(parsed) = rb_anlz::parse(&original) else { failed += 1; continue };
 
         let rebuilt = parsed.to_bytes();
 

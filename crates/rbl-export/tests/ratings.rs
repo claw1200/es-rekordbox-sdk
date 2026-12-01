@@ -14,7 +14,7 @@ fn export_stars(root: &Path, source: &Path) {
                 source_path: path,
                 title: format!("Stars {rating}"),
                 rating,
-                analysis: vec![("DAT".into(), rbl_anlz::AnlzBuilder::new().path("/x.mp3").finish())],
+                analysis: vec![("DAT".into(), rb_anlz::AnlzBuilder::new().path("/x.mp3").finish())],
                 ..Default::default()
             }
         })
@@ -87,7 +87,7 @@ fn resync_repairs_the_old_xml_scale_without_discarding_other_device_edits() {
     drop(db);
     let tracks = (0..=5).map(|rating| rbl_export::SourceTrack {
         source_path: source.path().join(format!("stars-{rating}.mp3")), title: format!("Stars {rating}"), rating,
-        analysis: vec![("DAT".into(), rbl_anlz::AnlzBuilder::new().path("/x.mp3").finish())], ..Default::default()
+        analysis: vec![("DAT".into(), rb_anlz::AnlzBuilder::new().path("/x.mp3").finish())], ..Default::default()
     }).collect::<Vec<_>>();
     let before = rbl_export::snapshot::Snapshot::read(usb.path()).unwrap();
     let result = rbl_export::export(usb.path(), &tracks, &[]);

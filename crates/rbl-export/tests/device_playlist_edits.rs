@@ -44,7 +44,7 @@ fn track(dir: &Path, id: u64, title: &str) -> SourceTrack {
         artist: "TRIODE".into(),
         bpm_x100: 12_800,
         duration_sec: 300,
-        analysis: vec![("DAT".into(), rbl_anlz::AnlzBuilder::new().path("/x.mp3").finish())],
+        analysis: vec![("DAT".into(), rb_anlz::AnlzBuilder::new().path("/x.mp3").finish())],
         ..SourceTrack::default()
     }
 }

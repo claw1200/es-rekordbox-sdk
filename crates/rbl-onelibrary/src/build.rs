@@ -448,7 +448,7 @@ impl Builder {
     }
 
     /// Replace this selected track's cues after carrying device-only rows.
-    pub fn replace_cues(&mut self, content: i64, cues: &[rbl_anlz::cues::ExportCue]) -> Result<()> {
+    pub fn replace_cues(&mut self, content: i64, cues: &[rb_anlz::cues::ExportCue]) -> Result<()> {
         self.conn.execute("DELETE FROM cue WHERE content_id=?1", [content])?;
         for cue in cues {
             self.conn.execute(

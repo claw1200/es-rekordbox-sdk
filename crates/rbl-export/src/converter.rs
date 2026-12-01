@@ -64,7 +64,7 @@ impl Target<'_> {
 }
 
 /// `cues` on a timeline moved by `offset_ms`, kept within `0..=length_ms` when the length is known.
-pub(crate) fn shift_cues(cues: &mut [rbl_anlz::cues::ExportCue], offset_ms: i64, length_ms: u64) {
+pub(crate) fn shift_cues(cues: &mut [rb_anlz::cues::ExportCue], offset_ms: i64, length_ms: u64) {
     let limit = if length_ms == 0 { i64::from(u32::MAX) } else { i64::try_from(length_ms).unwrap_or(i64::MAX) };
     let moved = |ms: u32| u32::try_from((i64::from(ms) + offset_ms).clamp(0, limit)).unwrap_or(u32::MAX);
     for cue in cues {
@@ -79,7 +79,7 @@ mod tests {
 
     #[test]
     fn cues_move_and_stay_on_the_track() {
-        let cue = |time_ms, loop_time_ms| rbl_anlz::cues::ExportCue { time_ms, loop_time_ms, ..Default::default() };
+        let cue = |time_ms, loop_time_ms| rb_anlz::cues::ExportCue { time_ms, loop_time_ms, ..Default::default() };
         let mut cues = vec![cue(10, None), cue(1000, Some(2000)), cue(4990, Some(4995))];
         shift_cues(&mut cues, 23, 5000);
         assert_eq!(cues.iter().map(|c| (c.time_ms, c.loop_time_ms)).collect::<Vec<_>>(), [(33, None), (1023, Some(2023)), (5000, Some(5000))]);

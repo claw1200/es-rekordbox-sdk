@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use rbl_anlz::{Anlz, CueEntry, Section};
+use crate::{Anlz, CueEntry, Section};
 
 pub(crate) fn be16(data: &[u8], at: usize) -> Option<u16> {
     data.get(at..at + 2).map(|b| u16::from_be_bytes([b[0], b[1]]))
@@ -240,7 +240,7 @@ pub fn overview(ext: Option<&Anlz>, ex2: Option<&Anlz>) -> Option<Overview> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rbl_anlz::cues::{sections, ExportCue};
+    use crate::cues::{sections, ExportCue};
 
     fn file(sections: Vec<Section>) -> Anlz {
         Anlz { header_extra: Vec::new(), sections }
@@ -273,12 +273,12 @@ mod tests {
 
     #[test]
     fn beat_grid_reads_beat_tempo_and_time() {
-        let beats = [(1, 17450, 250), (2, 17450, 595)].map(|(beat_number, tempo_x100, time_ms)| rbl_anlz::Beat {
+        let beats = [(1, 17450, 250), (2, 17450, 595)].map(|(beat_number, tempo_x100, time_ms)| crate::Beat {
             beat_number,
             tempo_x100,
             time_ms,
         });
-        let grid = beatgrid(&file(vec![rbl_anlz::write::beat_grid_section(&beats)])).unwrap();
+        let grid = beatgrid(&file(vec![crate::write::beat_grid_section(&beats)])).unwrap();
         assert_eq!((grid.times, grid.beats, grid.bpms), (vec![250, 595], vec![1, 2], vec![174.5, 174.5]));
     }
 

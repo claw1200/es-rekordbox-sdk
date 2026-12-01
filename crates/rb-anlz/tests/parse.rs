@@ -7,7 +7,7 @@
     clippy::panic
 )]
 
-use rbl_anlz::{parse, Anlz, AnlzBuilder, AnlzError, Beat, Section};
+use rb_anlz::{parse, Anlz, AnlzBuilder, AnlzError, Beat, Section};
 use rbl_core::FourCc;
 
 /// Builds a PMAI file from (tag, tag-header, payload) triples.
@@ -211,7 +211,7 @@ fn reading_a_missing_file_is_an_io_error() {
 #[test]
 fn resolve_joins_a_share_relative_path() {
     let share = std::path::Path::new("/Users/dj/Library/Pioneer/rekordbox/share");
-    let p = rbl_anlz::resolve(share, "/PIONEER/USBANLZ/abc/def/ANLZ0000.DAT");
+    let p = rb_anlz::resolve(share, "/PIONEER/USBANLZ/abc/def/ANLZ0000.DAT");
     assert!(p.ends_with("PIONEER/USBANLZ/abc/def/ANLZ0000.DAT"));
     assert!(p.starts_with(share));
 }
@@ -219,8 +219,8 @@ fn resolve_joins_a_share_relative_path() {
 #[test]
 fn sibling_swaps_the_extension() {
     let dat = std::path::Path::new("/x/ANLZ0000.DAT");
-    assert!(rbl_anlz::sibling(dat, "EXT").ends_with("ANLZ0000.EXT"));
-    assert!(rbl_anlz::sibling(dat, "2EX").ends_with("ANLZ0000.2EX"));
+    assert!(rb_anlz::sibling(dat, "EXT").ends_with("ANLZ0000.EXT"));
+    assert!(rb_anlz::sibling(dat, "2EX").ends_with("ANLZ0000.2EX"));
 }
 
 // ---- writing ----
@@ -336,29 +336,29 @@ fn a_file_with_no_sections_is_still_valid() {
 
 #[test]
 fn replacing_the_grid_leaves_every_other_section_alone() {
-    use rbl_anlz::grid::{apply, Edit};
+    use rb_anlz::grid::{apply, Edit};
 
-    let beats: Vec<rbl_anlz::Beat> = (0..8)
-        .map(|i| rbl_anlz::Beat {
+    let beats: Vec<rb_anlz::Beat> = (0..8)
+        .map(|i| rb_anlz::Beat {
             beat_number: (i % 4) + 1,
             tempo_x100: 12_000,
             time_ms: 500 + u32::from(i) * 500,
         })
         .collect();
 
-    let mut builder = rbl_anlz::AnlzBuilder::new();
+    let mut builder = rb_anlz::AnlzBuilder::new();
     builder.path("/Music/one.mp3");
     builder.beat_grid(&beats);
     builder.waveform_preview(b"PWAV", &[1, 2, 3, 4]);
     let original = builder.finish();
-    let parsed = rbl_anlz::parse(&original).unwrap();
+    let parsed = rb_anlz::parse(&original).unwrap();
 
     // Replacing the grid with itself must be a no-op down to the byte, or the
     // rewrite is not safe to run over a file rekordbox authored.
     assert_eq!(parsed.with_beat_grid(&beats), original);
 
     let nudged = apply(&beats, Edit::Nudge(-40));
-    let rewritten = rbl_anlz::parse(&parsed.with_beat_grid(&nudged)).unwrap();
+    let rewritten = rb_anlz::parse(&parsed.with_beat_grid(&nudged)).unwrap();
     assert_eq!(rewritten.beat_grid().unwrap(), nudged);
     assert_eq!(rewritten.path().as_deref(), Some("/Music/one.mp3"));
     assert_eq!(rewritten.waveform(b"PWAV"), parsed.waveform(b"PWAV"));
@@ -367,18 +367,18 @@ fn replacing_the_grid_leaves_every_other_section_alone() {
 
 #[test]
 fn a_file_with_no_grid_gains_one_after_its_required_prefix() {
-    let mut builder = rbl_anlz::AnlzBuilder::new();
+    let mut builder = rb_anlz::AnlzBuilder::new();
     builder.path("/Music/one.mp3").vbr_table_zero();
     builder.waveform_preview(b"PWAV", &[1, 2, 3]);
-    let parsed = rbl_anlz::parse(&builder.finish()).unwrap();
+    let parsed = rb_anlz::parse(&builder.finish()).unwrap();
     assert!(parsed.beat_grid().is_none());
 
-    let beat = rbl_anlz::Beat {
+    let beat = rb_anlz::Beat {
         beat_number: 1,
         tempo_x100: 12_000,
         time_ms: 500,
     };
-    let grown = rbl_anlz::parse(&parsed.with_beat_grid(&[beat])).unwrap();
+    let grown = rb_anlz::parse(&parsed.with_beat_grid(&[beat])).unwrap();
     assert_eq!(grown.beat_grid().unwrap(), vec![beat]);
     // PPTH and PVBR precede the grid in a freshly initialized DAT.
     assert_eq!(grown.sections[0].tag.as_str(), "PPTH");
@@ -502,33 +502,33 @@ fn a_truncated_cue_entry_does_not_run_off_the_end() {
 /// The device palette is complete for every index rekordbox accepts.
 #[test]
 fn the_cue_palette_answers_for_every_valid_index() {
-    assert_eq!(rbl_anlz::cue_colour(21), Some([0x00, 0xFF, 0x00]));
-    assert_eq!(rbl_anlz::cue_colour(36), Some([0xFF, 0x8C, 0x00]));
-    assert_eq!(rbl_anlz::cue_colour(41), Some([0xFF, 0x1A, 0x00]));
-    assert_eq!(rbl_anlz::cue_colour(0), Some([0, 0, 0]));
-    assert_eq!(rbl_anlz::cue_colour(64), Some([0xFF, 0xFF, 0xFF]));
-    assert_eq!(rbl_anlz::cue_colour(65), None);
+    assert_eq!(rb_anlz::cue_colour(21), Some([0x00, 0xFF, 0x00]));
+    assert_eq!(rb_anlz::cue_colour(36), Some([0xFF, 0x8C, 0x00]));
+    assert_eq!(rb_anlz::cue_colour(41), Some([0xFF, 0x1A, 0x00]));
+    assert_eq!(rb_anlz::cue_colour(0), Some([0, 0, 0]));
+    assert_eq!(rb_anlz::cue_colour(64), Some([0xFF, 0xFF, 0xFF]));
+    assert_eq!(rb_anlz::cue_colour(65), None);
 }
 
 /// The desktop and device palettes cover the same complete index range while
 /// retaining rekordbox's intentionally different RGB values.
 #[test]
 fn the_drawn_palette_covers_the_same_indices_as_the_stored_one() {
-    let stored: Vec<u8> = rbl_anlz::MEASURED_CUE_COLOURS
+    let stored: Vec<u8> = rb_anlz::MEASURED_CUE_COLOURS
         .iter()
         .map(|&(i, _)| i)
         .collect();
-    let drawn: Vec<u8> = rbl_anlz::DRAWN_CUE_COLOURS
+    let drawn: Vec<u8> = rb_anlz::DRAWN_CUE_COLOURS
         .iter()
         .map(|&(i, _)| i)
         .collect();
     assert_eq!(stored, drawn);
     assert_eq!(stored, (0_u8..=64).collect::<Vec<_>>());
-    assert_eq!(rbl_anlz::cue_colour_drawn(1), Some([0x30, 0x5A, 0xFF]));
-    assert_eq!(rbl_anlz::cue_colour_drawn(21), Some([0x3C, 0xEB, 0x50]));
-    assert_eq!(rbl_anlz::cue_colour_drawn(41), Some([0xE0, 0x28, 0x23]));
-    assert_eq!(rbl_anlz::cue_colour_drawn(64), Some([0xFF, 0xFF, 0xFF]));
-    assert_eq!(rbl_anlz::cue_colour_drawn(65), None);
+    assert_eq!(rb_anlz::cue_colour_drawn(1), Some([0x30, 0x5A, 0xFF]));
+    assert_eq!(rb_anlz::cue_colour_drawn(21), Some([0x3C, 0xEB, 0x50]));
+    assert_eq!(rb_anlz::cue_colour_drawn(41), Some([0xE0, 0x28, 0x23]));
+    assert_eq!(rb_anlz::cue_colour_drawn(64), Some([0xFF, 0xFF, 0xFF]));
+    assert_eq!(rb_anlz::cue_colour_drawn(65), None);
 }
 
 /// A grid edit empties the `.EXT`'s extended grid rather than leaving one

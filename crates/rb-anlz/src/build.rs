@@ -6,7 +6,7 @@
 
 #![allow(clippy::approx_constant)]
 
-use rbl_anlz::{AnlzBuilder, Section};
+use crate::{AnlzBuilder, Section};
 
 /// Values per detail column: peak and RMS of the whole signal, then of the low, mid and high bands.
 pub const FEATURES: usize = 8;
@@ -112,11 +112,11 @@ pub type Beat = (u16, u16, u32);
 
 #[must_use]
 pub fn beatgrid_tag(beats: &[Beat]) -> Section {
-    let beats: Vec<rbl_anlz::Beat> = beats
+    let beats: Vec<crate::Beat> = beats
         .iter()
-        .map(|&(beat_number, tempo_x100, time_ms)| rbl_anlz::Beat { beat_number, tempo_x100, time_ms })
+        .map(|&(beat_number, tempo_x100, time_ms)| crate::Beat { beat_number, tempo_x100, time_ms })
         .collect();
-    rbl_anlz::write::beat_grid_section(&beats)
+    crate::write::beat_grid_section(&beats)
 }
 
 /// Every waveform tag written, by kind. `features` run 0 to 1.
@@ -209,7 +209,7 @@ mod tests {
         let beats = [(1u16, 12800u16, 0u32), (2, 12800, 469), (3, 12800, 938)];
         let rows = features(300);
         let files = new_files("song.wav", &beats, &rows);
-        let read = |index: usize| rbl_anlz::parse(&files[index].1).unwrap();
+        let read = |index: usize| crate::parse(&files[index].1).unwrap();
         let dat = read(0);
         let grid = decode::beatgrid(&dat).unwrap();
         assert_eq!((grid.times, grid.beats), (vec![0, 469, 938], vec![1, 2, 3]));

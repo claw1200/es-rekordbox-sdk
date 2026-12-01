@@ -1,16 +1,37 @@
-//! rekordbox analysis files. A file is a `PMAI` header followed by tags; each tag starts with its
-//! four-letter kind, its header length and its total length, all big-endian.
+//! Reader and writer for rekordbox ANLZ analysis files (`.DAT`, `.EXT`, `.2EX`).
+//!
+//! A file is a `PMAI` header followed by type-tagged sections. Each section is
+//! `fourcc`, `len_header`, `len_tag`, then **tag-specific header fields up to
+//! `len_header`**, then the payload.
+//!
+//! That middle part is easy to get wrong: `len_header` differs per tag (16 for
+//! `PPTH`, 20 for `PWAV`, 24 for `PQTZ`, 14 for `PWVC`), and the fields it holds
+//! are the ones a naive reader expects to find at the start of the body. Reading
+//! them from the body instead silently consumes the first bytes of real data.
+//!
+//! To make that impossible, every section keeps its raw framing — the header
+//! bytes and the payload exactly as they appeared — and decoded values are
+//! derived from those. Re-emitting a parsed file therefore reproduces it byte
+//! for byte, including tags we cannot author ourselves.
 
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Component, Path, PathBuf};
 
+mod anlz;
 pub mod build;
+pub mod cues;
 pub mod decode;
+pub mod encode;
+pub mod grid;
 pub mod phrase;
+pub mod vocal;
 pub mod write;
 
-pub use rbl_anlz::{parse, Anlz, AnlzError, Section};
+pub use anlz::*;
+pub use encode::{author, author_with_overview, share_tree_ppth, AnalysisFiles, BandColumn, Existing};
+pub use vocal::{VOCAL_FRAME_MS, VOCAL_MAX};
+pub use write::AnlzBuilder;
 
 pub const PHRASE_TAG: &[u8; 4] = b"PSSI";
 

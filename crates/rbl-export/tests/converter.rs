@@ -32,10 +32,10 @@ impl AudioConverter for Fake {
     }
     fn shift_analysis(&self, extension: &str, bytes: &[u8], offset_ms: i64) -> std::io::Result<Vec<u8>> {
         self.shifted.lock().unwrap().push((extension.to_owned(), offset_ms));
-        let anlz = rbl_anlz::parse(bytes).map_err(std::io::Error::other)?;
+        let anlz = rb_anlz::parse(bytes).map_err(std::io::Error::other)?;
         let Some(beats) = anlz.beat_grid() else { return Ok(bytes.to_vec()) };
-        let moved: Vec<_> = beats.into_iter().map(|b| rbl_anlz::Beat { time_ms: (i64::from(b.time_ms) + offset_ms) as u32, ..b }).collect();
-        Ok(rbl_anlz::AnlzBuilder::new().path("/moved").beat_grid(&moved).finish())
+        let moved: Vec<_> = beats.into_iter().map(|b| rb_anlz::Beat { time_ms: (i64::from(b.time_ms) + offset_ms) as u32, ..b }).collect();
+        Ok(rb_anlz::AnlzBuilder::new().path("/moved").beat_grid(&moved).finish())
     }
     fn estimate_bytes(&self, duration_sec: u64) -> u64 { duration_sec * 40_000 }
 }
@@ -43,10 +43,10 @@ impl AudioConverter for Fake {
 fn track(dir: &Path, id: u64, name: &str) -> SourceTrack {
     let path = dir.join(name);
     std::fs::write(&path, vec![id as u8; 4096]).unwrap();
-    let beats = [rbl_anlz::Beat { beat_number: 1, tempo_x100: 12800, time_ms: 75 }];
+    let beats = [rb_anlz::Beat { beat_number: 1, tempo_x100: 12800, time_ms: 75 }];
     SourceTrack {
         id, source_path: path, title: name.into(), artist: "Artist".into(), duration_sec: 60,
-        analysis: vec![("DAT".into(), rbl_anlz::AnlzBuilder::new().path("/x").beat_grid(&beats).finish())],
+        analysis: vec![("DAT".into(), rb_anlz::AnlzBuilder::new().path("/x").beat_grid(&beats).finish())],
         ..Default::default()
     }
 }
@@ -57,7 +57,7 @@ fn entry<'a>(manifest: &'a Manifest, id: u64) -> &'a rbl_export::ManifestTrack {
 
 fn grid(dest: &Path, entry: &rbl_export::ManifestTrack) -> Vec<u32> {
     let dat = dest.join(entry.anlz_dir.trim_start_matches('/')).join("ANLZ0000.DAT");
-    rbl_anlz::Anlz::read(&dat).unwrap().beat_grid().unwrap().iter().map(|b| b.time_ms).collect()
+    rb_anlz::Anlz::read(&dat).unwrap().beat_grid().unwrap().iter().map(|b| b.time_ms).collect()
 }
 
 #[test]

@@ -14,7 +14,7 @@ not contain a CLI.
 - `rb-storage`: durable filesystem publication and recovery primitives.
 - `rb-library`: guarded `master.db` access and transactions.
 - `rb-device`: mounted volume discovery and eject (macOS and Windows), device-library reads, and device settings.
-- `rb-anlz`: locating ANLZ files, waveforms, phrases, cues and timeline shifts, on the `rbl-anlz` codec.
+- `rb-anlz`: ANLZ analysis files: parsing and writing them, waveforms, beat grids, phrases, cues and timeline shifts.
 - `rb-audio`: where rekordbox's timeline starts in an audio file, read from the file alone.
 - `rb-usb`: typed inspection, export, and explicit recovery service.
 - `rbl-*`: format codecs, stick database builders and readers, and the export engine,
