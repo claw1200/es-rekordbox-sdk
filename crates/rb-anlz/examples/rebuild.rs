@@ -11,7 +11,10 @@ use std::path::{Path, PathBuf};
 
 fn main() {
     let limit: usize = std::env::args().nth(1).and_then(|s| s.parse().ok()).unwrap_or(2000);
-    let Some(home) = dirs::home_dir() else { println!("no home dir"); return };
+    let Some(home) = dirs::home_dir() else {
+        println!("no home dir");
+        return;
+    };
     let share = home.join("Library/Pioneer/rekordbox/share/PIONEER/USBANLZ");
     if !share.exists() {
         println!("no ANLZ tree at {}", share.display());
@@ -27,8 +30,14 @@ fn main() {
     let mut failed = 0usize;
 
     for path in &files {
-        let Ok(original) = std::fs::read(path) else { failed += 1; continue };
-        let Ok(parsed) = rb_anlz::parse(&original) else { failed += 1; continue };
+        let Ok(original) = std::fs::read(path) else {
+            failed += 1;
+            continue;
+        };
+        let Ok(parsed) = rb_anlz::parse(&original) else {
+            failed += 1;
+            continue;
+        };
 
         let rebuilt = parsed.to_bytes();
 
@@ -52,8 +61,7 @@ fn main() {
 
     let total = identical + differing.values().sum::<usize>();
     println!("rebuilt {total} files ({failed} unreadable)");
-    println!("  byte-identical: {identical} / {total}  ({:.1}%)",
-             identical as f64 / total.max(1) as f64 * 100.0);
+    println!("  byte-identical: {identical} / {total}  ({:.1}%)", identical as f64 / total.max(1) as f64 * 100.0);
     if !differing.is_empty() {
         println!("  differing, by tag set:");
         let mut sorted: Vec<_> = differing.into_iter().collect();
@@ -61,19 +69,26 @@ fn main() {
         for (tags, n) in sorted.into_iter().take(8) {
             println!("    {n:>6}  {tags}");
         }
-        for e in &examples { println!("    e.g. {e}"); }
+        for e in &examples {
+            println!("    e.g. {e}");
+        }
     }
 }
 
 fn collect(dir: &Path, out: &mut Vec<PathBuf>, cap: usize) {
-    if out.len() >= cap { return; }
+    if out.len() >= cap {
+        return;
+    }
     let Ok(entries) = std::fs::read_dir(dir) else { return };
     for entry in entries.flatten() {
         let path = entry.path();
-        if path.is_dir() { collect(&path, out, cap); }
-        else if matches!(path.extension().and_then(|e| e.to_str()), Some("DAT" | "EXT" | "2EX")) {
+        if path.is_dir() {
+            collect(&path, out, cap);
+        } else if matches!(path.extension().and_then(|e| e.to_str()), Some("DAT" | "EXT" | "2EX")) {
             out.push(path);
-            if out.len() >= cap { return; }
+            if out.len() >= cap {
+                return;
+            }
         }
     }
 }

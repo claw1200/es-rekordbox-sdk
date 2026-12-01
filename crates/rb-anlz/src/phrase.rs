@@ -207,7 +207,10 @@ fn mood_code(mood: Mood) -> u16 {
 #[must_use]
 pub fn masked_for_export(section: &Section) -> Section {
     let plain = section.tag.0 == *PHRASE_TAG
-        && section.header.get(BODY_IN_HEADER..).is_some_and(|body| read_mood(&[body, &section.payload].concat()).is_some());
+        && section
+            .header
+            .get(BODY_IN_HEADER..)
+            .is_some_and(|body| read_mood(&[body, &section.payload].concat()).is_some());
     let Some(phrase_count) = be16(&section.header, ENTRY_COUNT_IN_HEADER).filter(|_| plain) else {
         return section.clone();
     };

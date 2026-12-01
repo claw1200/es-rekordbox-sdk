@@ -9,7 +9,10 @@ fn main() {
     let limit: usize = std::env::args().nth(1).and_then(|s| s.parse().ok()).unwrap_or(2000);
     let share = match dirs::home_dir() {
         Some(h) => h.join("Library/Pioneer/rekordbox/share/PIONEER/USBANLZ"),
-        None => { println!("no home dir"); return; }
+        None => {
+            println!("no home dir");
+            return;
+        }
     };
     if !share.exists() {
         println!("no ANLZ tree at {}", share.display());
@@ -42,7 +45,10 @@ fn main() {
                     }
                 }
                 if let Some(beats) = anlz.beat_grid() {
-                    if !beats.is_empty() { beat_files += 1; total_beats += beats.len(); }
+                    if !beats.is_empty() {
+                        beat_files += 1;
+                        total_beats += beats.len();
+                    }
                 }
                 for section in &anlz.sections {
                     if section.is_cue_list() && !section.payload.is_empty() {
@@ -64,19 +70,28 @@ fn main() {
     println!("  tag frequency:");
     let mut sorted: Vec<_> = tags.into_iter().collect();
     sorted.sort_by_key(|(_, n)| std::cmp::Reverse(*n));
-    for (tag, n) in sorted { println!("    {tag}  {n}"); }
-    for (path, err) in failed.iter().take(5) { println!("  FAILED {path}: {err}"); }
+    for (tag, n) in sorted {
+        println!("    {tag}  {n}");
+    }
+    for (path, err) in failed.iter().take(5) {
+        println!("  FAILED {path}: {err}");
+    }
 }
 
 fn collect(dir: &Path, out: &mut Vec<std::path::PathBuf>, cap: usize) {
-    if out.len() >= cap { return; }
+    if out.len() >= cap {
+        return;
+    }
     let Ok(entries) = std::fs::read_dir(dir) else { return };
     for entry in entries.flatten() {
         let path = entry.path();
-        if path.is_dir() { collect(&path, out, cap); }
-        else if matches!(path.extension().and_then(|e| e.to_str()), Some("DAT" | "EXT" | "2EX")) {
+        if path.is_dir() {
+            collect(&path, out, cap);
+        } else if matches!(path.extension().and_then(|e| e.to_str()), Some("DAT" | "EXT" | "2EX")) {
             out.push(path);
-            if out.len() >= cap { return; }
+            if out.len() >= cap {
+                return;
+            }
         }
     }
 }

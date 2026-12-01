@@ -9,10 +9,11 @@ fn main() {
     let path = std::env::args().nth(1).expect("path");
     let b = std::fs::read(&path).expect("read");
     println!("{path}  ({} bytes)", b.len());
-    println!("  magic {:?}  len_header {}  len_file {}",
-             String::from_utf8_lossy(&b[0..4]), be32(&b, 4), be32(&b, 8));
+    println!("  magic {:?}  len_header {}  len_file {}", String::from_utf8_lossy(&b[0..4]), be32(&b, 4), be32(&b, 8));
     print!("  header bytes:");
-    for byte in b.iter().take(be32(&b, 4).min(64) as usize) { print!(" {byte:02x}"); }
+    for byte in b.iter().take(be32(&b, 4).min(64) as usize) {
+        print!(" {byte:02x}");
+    }
     println!();
 
     let mut at = be32(&b, 4) as usize;
@@ -28,7 +29,9 @@ fn main() {
             }
         }
         println!();
-        if len_tag < 12 { break; }
+        if len_tag < 12 {
+            break;
+        }
         at += len_tag as usize;
     }
 }

@@ -28,16 +28,17 @@ fn main() {
             if tag != "PCO2" && tag != "PCOB" {
                 continue;
             }
-            println!("{} — {tag}: header {} bytes, payload {} bytes",
-                     path.file_name().unwrap_or_default().to_string_lossy(),
-                     section.header.len(), section.payload.len());
+            println!(
+                "{} — {tag}: header {} bytes, payload {} bytes",
+                path.file_name().unwrap_or_default().to_string_lossy(),
+                section.header.len(),
+                section.payload.len()
+            );
             // The header carries the entry count; the payload the entries.
             // Dumping the first bytes is enough to see whether colours are
             // present at all before decoding anything.
-            let head: Vec<String> =
-                section.header.iter().take(16).map(|b| format!("{b:02x}")).collect();
-            let body: Vec<String> =
-                section.payload.iter().take(48).map(|b| format!("{b:02x}")).collect();
+            let head: Vec<String> = section.header.iter().take(16).map(|b| format!("{b:02x}")).collect();
+            let body: Vec<String> = section.payload.iter().take(48).map(|b| format!("{b:02x}")).collect();
             println!("    header  {}", head.join(" "));
             println!("    payload {}", body.join(" "));
         }
