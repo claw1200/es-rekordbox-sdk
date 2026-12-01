@@ -1,5 +1,6 @@
 //! USB sticks and drives rekordbox has exported to: finding them and reading their libraries.
 
+pub mod analysis;
 pub mod model;
 pub mod paths;
 pub mod read;
@@ -7,6 +8,7 @@ pub mod selection;
 pub mod settings;
 pub mod volumes;
 
+pub use analysis::AnalysisFiles;
 pub use model::{Cue, Device, History, LibraryKind, Playlist, Track};
 pub use volumes::Volume;
 

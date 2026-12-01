@@ -6,14 +6,13 @@
 
 #![allow(clippy::approx_constant)]
 
-use crate::decode::TAG_HEADER;
+use rbl_anlz::{AnlzBuilder, Section};
 
 /// Values per detail column: peak and RMS of the whole signal, then of the low, mid and high bands.
 pub const FEATURES: usize = 8;
 const PREVIEW: usize = 400;
 const TINY_PREVIEW: usize = 100;
 const COLOR_PREVIEW: usize = 1200;
-const VBR_ENTRIES: usize = 400;
 pub(crate) const DETAIL_RATE: u32 = 150;
 const SILENCE: f64 = 1.0 / 255.0;
 const DB_FLOOR: f64 = -60.0;
@@ -58,8 +57,8 @@ const PWV7: [Lane; 3] = [
 ];
 
 /// The waveform tags each analysis file holds.
-pub const WAVE_TAGS: [(&str, &[&str]); 3] =
-    [("DAT", &["PWAV", "PWV2"]), ("EXT", &["PWV3", "PWV5", "PWV4"]), ("2EX", &["PWV7", "PWV6"])];
+pub const WAVE_TAGS: [(&str, &[&[u8; 4]]); 3] =
+    [("DAT", &[b"PWAV", b"PWV2"]), ("EXT", &[b"PWV3", b"PWV5", b"PWV4"]), ("2EX", &[b"PWV7", b"PWV6"])];
 
 type Row = [f64; FEATURES];
 
@@ -104,53 +103,25 @@ fn pool(features: &[Row], columns: usize) -> Vec<Row> {
         .collect()
 }
 
-fn tag(kind: &str, header: &[u8], body: &[u8]) -> Vec<u8> {
-    let len_header = u32::try_from(TAG_HEADER + header.len()).unwrap_or(0);
-    let total = len_header + u32::try_from(body.len()).unwrap_or(0);
-    let mut out = kind.as_bytes().to_vec();
-    out.extend(len_header.to_be_bytes());
-    out.extend(total.to_be_bytes());
-    out.extend(header);
-    out.extend(body);
-    out
-}
-
 fn words(values: &[u32]) -> Vec<u8> {
     values.iter().flat_map(|v| v.to_be_bytes()).collect()
-}
-
-/// A `PVBR` with no seek table, as rekordbox writes for every file that isn't a VBR MP3.
-#[must_use]
-pub fn empty_vbr_tag() -> Vec<u8> {
-    tag("PVBR", &[0; 4], &vec![0; 4 * (VBR_ENTRIES + 1)])
 }
 
 /// One beat: its number in the bar, the tempo times 100 and its time in milliseconds.
 pub type Beat = (u16, u16, u32);
 
 #[must_use]
-pub fn beatgrid_tag(beats: &[Beat]) -> Vec<u8> {
-    let body: Vec<u8> = beats
+pub fn beatgrid_tag(beats: &[Beat]) -> Section {
+    let beats: Vec<rbl_anlz::Beat> = beats
         .iter()
-        .flat_map(|(n, t, ms)| [n.to_be_bytes().as_slice(), &t.to_be_bytes(), &ms.to_be_bytes()].concat())
+        .map(|&(beat_number, tempo_x100, time_ms)| rbl_anlz::Beat { beat_number, tempo_x100, time_ms })
         .collect();
-    tag("PQTZ", &words(&[0, 0x80000, u32::try_from(beats.len()).unwrap_or(0)]), &body)
-}
-
-fn cue_tags() -> Vec<Vec<u8>> {
-    [1u32, 0]
-        .iter()
-        .map(|kind| tag("PCOB", &[kind.to_be_bytes().as_slice(), &[0, 0, 0, 0], &(-1i32).to_be_bytes()].concat(), &[]))
-        .collect()
-}
-
-fn extended_cue_tags() -> Vec<Vec<u8>> {
-    [1u32, 0].iter().map(|kind| tag("PCO2", &[kind.to_be_bytes().as_slice(), &[0, 0, 0, 0]].concat(), &[])).collect()
+    rbl_anlz::write::beat_grid_section(&beats)
 }
 
 /// Every waveform tag written, by kind. `features` run 0 to 1.
 #[must_use]
-pub fn wave_tags(features: &[Row]) -> Vec<(&'static str, Vec<u8>)> {
+pub fn wave_tags(features: &[Row]) -> Vec<Section> {
     let preview = pool(features, PREVIEW);
     let tiny = pool(features, TINY_PREVIEW);
     let color = pool(features, COLOR_PREVIEW);
@@ -181,40 +152,41 @@ pub fn wave_tags(features: &[Row]) -> Vec<(&'static str, Vec<u8>)> {
     let pwv7: Vec<u8> = features.iter().flat_map(|r| PWV7.iter().map(|l| lane(l, r) as u8)).collect();
 
     let rate = DETAIL_RATE << 16;
+    let section = |kind, header: &[u32], body| Section::new(kind, words(header), body);
     vec![
-        ("PWAV", tag("PWAV", &words(&[PREVIEW as u32, 0x10000]), &pwav)),
-        ("PWV2", tag("PWV2", &words(&[TINY_PREVIEW as u32, 0x10000]), &pwv2)),
-        ("PWV3", tag("PWV3", &words(&[1, n, rate]), &pwv3)),
-        ("PWV5", tag("PWV5", &words(&[2, n, rate | 0x305]), &pwv5)),
-        ("PWV4", tag("PWV4", &words(&[6, COLOR_PREVIEW as u32, 0]), &pwv4)),
-        ("PWV6", tag("PWV6", &words(&[3, COLOR_PREVIEW as u32]), &pwv6)),
-        ("PWV7", tag("PWV7", &words(&[3, n, rate]), &pwv7)),
+        section(b"PWAV", &[PREVIEW as u32, 0x10000], pwav),
+        section(b"PWV2", &[TINY_PREVIEW as u32, 0x10000], pwv2),
+        section(b"PWV3", &[1, n, rate], pwv3),
+        section(b"PWV5", &[2, n, rate | 0x305], pwv5),
+        section(b"PWV4", &[6, COLOR_PREVIEW as u32, 0], pwv4),
+        section(b"PWV6", &[3, COLOR_PREVIEW as u32], pwv6),
+        section(b"PWV7", &[3, n, rate], pwv7),
     ]
-}
-
-fn file(tags: &[Vec<u8>]) -> Vec<u8> {
-    let mut out = b"PMAI".to_vec();
-    out.extend(words(&[0x1C, 0, 1, 0x10000, 0x10000, 0]));
-    for t in tags {
-        out.extend(t);
-    }
-    let total = u32::try_from(out.len()).unwrap_or(0);
-    out[8..12].copy_from_slice(&total.to_be_bytes());
-    out
 }
 
 /// DAT, EXT and 2EX for a track with no analysis yet, laid out as rekordbox writes them.
 #[must_use]
 pub fn new_files(audio_name: &str, beats: &[Beat], features: &[Row]) -> [(&'static str, Vec<u8>); 3] {
-    let path = crate::write::path_tag(&format!("?/{audio_name}"));
+    let path = format!("?/{audio_name}");
     let waves = wave_tags(features);
-    let wave = |kind: &str| waves.iter().find(|(k, _)| *k == kind).map(|(_, t)| t.clone()).unwrap_or_default();
-    let dat: Vec<Vec<u8>> =
-        [vec![path.clone(), empty_vbr_tag(), beatgrid_tag(beats), wave("PWAV"), wave("PWV2")], cue_tags()].concat();
-    let ext: Vec<Vec<u8>> =
-        [vec![path.clone(), wave("PWV3")], cue_tags(), extended_cue_tags(), vec![wave("PWV5"), wave("PWV4")]].concat();
-    let ex2 = vec![path, wave("PWV7"), wave("PWV6")];
-    [("DAT", file(&dat)), ("EXT", file(&ext)), ("2EX", file(&ex2))]
+    let copy_waves = |file: &mut AnlzBuilder, kinds: &[&[u8; 4]]| {
+        for wave in kinds.iter().filter_map(|kind| waves.iter().find(|wave| wave.tag.0 == **kind)) {
+            file.copy_section(wave);
+        }
+    };
+    let mut dat = AnlzBuilder::new();
+    dat.path(&path).vbr_table_zero().copy_section(&beatgrid_tag(beats));
+    copy_waves(&mut dat, &[b"PWAV", b"PWV2"]);
+    dat.cue_lists(false);
+    let mut ext = AnlzBuilder::new();
+    ext.path(&path);
+    copy_waves(&mut ext, &[b"PWV3"]);
+    ext.cue_lists(true);
+    copy_waves(&mut ext, &[b"PWV5", b"PWV4"]);
+    let mut ex2 = AnlzBuilder::new();
+    ex2.path(&path);
+    copy_waves(&mut ex2, &[b"PWV7", b"PWV6"]);
+    [("DAT", dat.finish()), ("EXT", ext.finish()), ("2EX", ex2.finish())]
 }
 
 /// Rows of eight features from the analyser's bytes, each scaled to 0 to 1.
@@ -226,7 +198,7 @@ pub fn features_from_bytes(raw: &[u8]) -> Vec<Row> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::decode::{self, Tags};
+    use crate::decode;
 
     fn features(n: usize) -> Vec<Row> {
         (0..n).map(|i| std::array::from_fn(|k| ((i * 7 + k * 13) % 255) as f64 / 255.0)).collect()
@@ -237,21 +209,16 @@ mod tests {
         let beats = [(1u16, 12800u16, 0u32), (2, 12800, 469), (3, 12800, 938)];
         let rows = features(300);
         let files = new_files("song.wav", &beats, &rows);
-        let dat = Tags::parse(files[0].1.clone()).unwrap();
+        let read = |index: usize| rbl_anlz::parse(&files[index].1).unwrap();
+        let dat = read(0);
         let grid = decode::beatgrid(&dat).unwrap();
         assert_eq!((grid.times, grid.beats), (vec![0, 469, 938], vec![1, 2, 3]));
-        let ext = Tags::parse(files[1].1.clone()).unwrap();
+        let ext = read(1);
         assert_eq!(decode::rgb(&ext).unwrap().length, 300);
-        let ex2 = Tags::parse(files[2].1.clone()).unwrap();
-        assert_eq!(decode::bands(&ex2, "PWV7").unwrap().length, 300);
-        assert_eq!(decode::bands(&ex2, "PWV6").unwrap().length, COLOR_PREVIEW);
-        for (_, data) in &files {
-            assert_eq!(u32::from_be_bytes([data[8], data[9], data[10], data[11]]) as usize, data.len());
-            let parsed = rbl_anlz::parse(data).unwrap();
-            assert!(Tags::parse(parsed.to_bytes()).is_ok());
-        }
-        let parsed = rbl_anlz::parse(&files[0].1).unwrap();
-        let actual: Vec<_> = parsed
+        let ex2 = read(2);
+        assert_eq!(decode::bands(&ex2, b"PWV7").unwrap().length, 300);
+        assert_eq!(decode::bands(&ex2, b"PWV6").unwrap().length, COLOR_PREVIEW);
+        let actual: Vec<_> = dat
             .beat_grid()
             .unwrap()
             .into_iter()
@@ -265,7 +232,7 @@ mod tests {
         let tags = wave_tags(&features(3));
         assert_eq!(tags.len(), 7);
         let silent = wave_tags(&[[0.0; FEATURES]; 4]);
-        let pwv3 = &silent.iter().find(|(k, _)| *k == "PWV3").unwrap().1;
-        assert!(pwv3[pwv3.len() - 4..].iter().all(|b| *b == 0));
+        let pwv3 = &silent.iter().find(|wave| wave.tag.0 == *b"PWV3").unwrap().payload;
+        assert!(pwv3.iter().all(|b| *b == 0));
     }
 }

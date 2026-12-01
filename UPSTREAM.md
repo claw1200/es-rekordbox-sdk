@@ -58,9 +58,11 @@ and recovery requests. The export engine no longer searches the host for setting
 `rb-usb::Options` supplies the directory explicitly, and settings are staged in
 the recoverable publication instead of copied afterward.
 
-`rb-anlz` and the upstream-derived `rbl-anlz` codec remain distinct implementations.
-Cross-parser tests check generated grids and unknown-section retention; that is
-not a claim of full equivalence or justification for deleting either codec.
+`rbl-anlz` is the only ANLZ codec: it parses and renders files, beat grids and cue
+lists. `rb-anlz` builds on it with file location, waveform interpretation, waveform
+tags from Export Studio's analysis, `PSSI` reading and writing, and the timeline
+shift. Before the old `rb-anlz` parser was removed, both read 3,005 files of a real
+library with no differences, and every write produced the same bytes as before.
 
 To audit a refresh, check out the recorded upstream commit separately and run:
 
