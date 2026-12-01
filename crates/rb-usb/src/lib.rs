@@ -33,19 +33,20 @@ pub enum Error {
 
 pub type Result<T> = std::result::Result<T, Error>;
 
-impl From<crate::engine::ExportError> for Error {
-    fn from(error: crate::engine::ExportError) -> Self {
+impl From<engine::ExportError> for Error {
+    fn from(error: engine::ExportError) -> Self {
+        use engine::ExportError;
         match error {
-            crate::engine::ExportError::Conflict(message) => Self::Conflict(message),
-            crate::engine::ExportError::Cancelled => Self::Cancelled,
-            crate::engine::ExportError::DeviceGone => Self::DeviceGone,
-            crate::engine::ExportError::NotADirectory(path) => Self::NotADirectory(path),
-            crate::engine::ExportError::Empty => Self::Empty,
-            crate::engine::ExportError::Io(error) => Self::Io(error),
-            crate::engine::ExportError::OneLibrary(message) => Self::Database(message),
-            crate::engine::ExportError::UnsupportedSchema(message)
-            | crate::engine::ExportError::IntegrityFailure(message) => Self::Conflict(message),
-            crate::engine::ExportError::ReviewRequired(inspection) => Self::ReviewRequired(inspection),
+            ExportError::Conflict(message)
+            | ExportError::UnsupportedSchema(message)
+            | ExportError::IntegrityFailure(message) => Self::Conflict(message),
+            ExportError::Cancelled => Self::Cancelled,
+            ExportError::DeviceGone => Self::DeviceGone,
+            ExportError::NotADirectory(path) => Self::NotADirectory(path),
+            ExportError::Empty => Self::Empty,
+            ExportError::Io(error) => Self::Io(error),
+            ExportError::OneLibrary(message) => Self::Database(message),
+            ExportError::ReviewRequired(inspection) => Self::ReviewRequired(inspection),
         }
     }
 }
@@ -55,7 +56,7 @@ pub struct Options {
     pub settings_dir: Option<PathBuf>,
     pub decisions: Option<rb_model::conflict::Decisions>,
     /// Converts each track it wants on the way to the stick; the review and the export must be given the same.
-    pub converter: Option<std::sync::Arc<dyn crate::engine::AudioConverter + Send>>,
+    pub converter: Option<std::sync::Arc<dyn engine::AudioConverter + Send>>,
 }
 
 impl std::fmt::Debug for Options {
@@ -69,8 +70,8 @@ impl std::fmt::Debug for Options {
 }
 
 impl Options {
-    fn converter(&self) -> Option<&dyn crate::engine::AudioConverter> {
-        self.converter.as_deref().map(|c| c as &dyn crate::engine::AudioConverter)
+    fn converter(&self) -> Option<&dyn engine::AudioConverter> {
+        self.converter.as_deref().map(|c| c as &dyn engine::AudioConverter)
     }
 }
 
@@ -94,8 +95,8 @@ pub struct FileProgress {
     pub unit: &'static str,
 }
 
-impl From<&crate::engine::ExportProgress> for Progress {
-    fn from(event: &crate::engine::ExportProgress) -> Self {
+impl From<&engine::ExportProgress> for Progress {
+    fn from(event: &engine::ExportProgress) -> Self {
         let per_file = event.tracks_total > 0;
         let file = match event.unit {
             "bytes" if per_file => {
@@ -130,7 +131,7 @@ pub struct Report {
     pub failed: Vec<String>,
     pub one_library: bool,
     pub elapsed_ms: u64,
-    pub metrics: crate::engine::incremental::Metrics,
+    pub metrics: engine::incremental::Metrics,
 }
 
 impl Error {
@@ -149,12 +150,12 @@ impl Error {
 pub fn inspect(destination: &Path, source: &Source, options: &Options) -> Result<rb_model::conflict::Inspection> {
     let prepare::Prepared { tracks, playlists, tags, sync } = prepare::prepare(source)?;
     let settings = collect_settings(destination, options.settings_dir.as_deref())?;
-    Ok(crate::engine::review::inspect_volume(
+    Ok(engine::review::inspect_volume(
         destination,
         &tracks,
         &playlists,
         &tags,
-        &crate::engine::ExportOptions {
+        &engine::ExportOptions {
             sync: Some(&sync),
             settings_files: &settings,
             converter: options.converter(),
@@ -165,8 +166,8 @@ pub fn inspect(destination: &Path, source: &Source, options: &Options) -> Result
 
 fn collect_settings(destination: &Path, source: Option<&Path>) -> Result<Vec<(String, Vec<u8>)>> {
     let Some(source) = source else { return Ok(Vec::new()) };
-    let root = crate::engine::export_root(destination);
-    crate::engine::MY_SETTINGS_FILES
+    let root = engine::export_root(destination);
+    engine::MY_SETTINGS_FILES
         .iter()
         .filter_map(|name| {
             let path = source.join(name);
@@ -189,25 +190,25 @@ pub fn export(
         return Err(Error::Cancelled);
     }
     let settings = collect_settings(destination, options.settings_dir.as_deref())?;
-    let inspection = crate::engine::review::inspect_volume(
+    let inspection = engine::review::inspect_volume(
         destination,
         &tracks,
         &playlists,
         &tags,
-        &crate::engine::ExportOptions {
+        &engine::ExportOptions {
             sync: Some(&sync),
             settings_files: &settings,
             converter: options.converter(),
             ..Default::default()
         },
     )?;
-    crate::engine::review::validate_decisions(&inspection, options.decisions.as_ref())?;
-    let report = crate::engine::export_cancellable(
+    engine::review::validate_decisions(&inspection, options.decisions.as_ref())?;
+    let report = engine::export_cancellable(
         destination,
         &tracks,
         &playlists,
         &tags,
-        &crate::engine::ExportOptions {
+        &engine::ExportOptions {
             sync: Some(&sync),
             settings_files: &settings,
             decisions: options.decisions.as_ref(),
@@ -234,12 +235,12 @@ pub fn export(
 
 /// Whether an interrupted export journal is present. This check never writes.
 pub fn recovery_required(destination: &Path) -> bool {
-    crate::engine::recovery_pending(destination)
+    engine::recovery_pending(destination)
 }
 
 /// Explicitly recover an interrupted publication. This operation may modify the volume.
 pub fn recover(destination: &Path) -> Result<()> {
-    Ok(crate::engine::recover(destination)?)
+    Ok(engine::recover(destination)?)
 }
 
 #[cfg(test)]
@@ -250,7 +251,7 @@ mod tests {
 
     #[test]
     fn a_copy_reports_the_tracks_done_and_the_bytes_of_the_current_file() {
-        let event = crate::engine::ExportProgress {
+        let event = engine::ExportProgress {
             stage: "copying",
             unit: "bytes",
             bytes_done: 512,
@@ -266,7 +267,7 @@ mod tests {
 
     #[test]
     fn a_conversion_reports_the_milliseconds_converted_of_the_current_file() {
-        let event = crate::engine::ExportProgress {
+        let event = engine::ExportProgress {
             stage: "converting",
             unit: "milliseconds",
             done: 30_000,
@@ -282,13 +283,8 @@ mod tests {
 
     #[test]
     fn publishing_reports_files_put_in_place() {
-        let event = crate::engine::ExportProgress {
-            stage: "publishing",
-            unit: "files",
-            done: 412,
-            total: 1180,
-            ..Default::default()
-        };
+        let event =
+            engine::ExportProgress { stage: "publishing", unit: "files", done: 412, total: 1180, ..Default::default() };
         let progress = Progress::from(&event);
         assert_eq!((progress.done, progress.total, progress.unit, progress.file), (412, 1180, "files", None));
     }

@@ -70,7 +70,7 @@ fn track(dir: &Path, id: u64, name: &str) -> SourceTrack {
     }
 }
 
-fn entry<'a>(manifest: &'a Manifest, id: u64) -> &'a rb_usb::engine::ManifestTrack {
+fn entry(manifest: &Manifest, id: u64) -> &rb_usb::engine::ManifestTrack {
     manifest.tracks.iter().find(|t| t.library_id == id).unwrap()
 }
 

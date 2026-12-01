@@ -28,7 +28,8 @@ cargo test --workspace --locked
 node check-layers.mjs
 ```
 
-Format with `cargo fmt --all`; every crate is formatted.
+CI also requires `cargo fmt --all --check` and
+`cargo clippy --workspace --all-targets -- -D warnings` to pass.
 
 ## USB Safety Contract
 

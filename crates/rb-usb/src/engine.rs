@@ -11,6 +11,12 @@
 //! Nothing here touches the user's library: it reads from an already-loaded
 //! index and writes only under the destination directory.
 
+#![allow(
+    clippy::too_many_lines,
+    clippy::too_many_arguments,
+    reason = "rbxport's engine, written as long linear passes; split them when reworking one"
+)]
+
 pub mod cache;
 pub mod converter;
 pub mod device_import;
@@ -2603,7 +2609,7 @@ fn publish(
             copied,
             converted,
             ..Default::default()
-        })
+        });
     };
     publishing(0, files.len());
     incremental::timed(|| placement.make_durable_for_commit(), |metrics, ms| metrics.in_place_flush_ms += ms)?;

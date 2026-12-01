@@ -87,24 +87,24 @@ pub fn inspect_volume(
     {
         Ok(snapshot) => snapshot,
         Err(ExportError::UnsupportedSchema(detail)) => {
-            return Ok(blocked_inspection(
+            return blocked_inspection(
                 &destination,
                 &request,
                 ConflictKind::UnsupportedSchema,
                 "device:schema",
                 "Unsupported device database",
                 detail,
-            )?)
+            )
         }
         Err(ExportError::IntegrityFailure(detail)) => {
-            return Ok(blocked_inspection(
+            return blocked_inspection(
                 &destination,
                 &request,
                 ConflictKind::IntegrityFailure,
                 "device:integrity",
                 "Device database could not be read safely",
                 detail,
-            )?)
+            )
         }
         Err(error) => return Err(error),
     };
@@ -121,14 +121,14 @@ pub fn inspect_volume(
     ) {
         Ok(plan) => plan,
         Err(ExportError::Conflict(detail)) => {
-            return Ok(blocked_inspection(
+            return blocked_inspection(
                 &destination,
                 &request,
                 ConflictKind::ExportPreflight,
                 "export:preflight",
                 "Export is blocked",
                 detail,
-            )?)
+            )
         }
         Err(error) => return Err(error),
     };
@@ -333,21 +333,19 @@ fn collect(
     inputs: &BTreeMap<String, Option<incremental::FileRevision>>,
 ) -> Result<Vec<Diagnostic>> {
     let mut diagnostics = Vec::new();
-    if previous.as_ref().is_none_or(|m| m.baseline.is_none()) {
-        if current.legacy.is_some() || current.one.is_some() {
-            diagnostics.push(diagnostic(
-                "export:baseline-unknown".into(),
-                ConflictKind::BaselineUnknown,
-                Severity::Information,
-                EntityKind::Device,
-                &"usb",
-                "Existing USB state has no trusted Export Studio baseline",
-                Vec::new(),
-                Vec::new(),
-                "Unowned content will be retained unless an explicit safe rewrite is selected.",
-                Vec::new(),
-            ));
-        }
+    if previous.as_ref().is_none_or(|m| m.baseline.is_none()) && (current.legacy.is_some() || current.one.is_some()) {
+        diagnostics.push(diagnostic(
+            "export:baseline-unknown".into(),
+            ConflictKind::BaselineUnknown,
+            Severity::Information,
+            EntityKind::Device,
+            &"usb",
+            "Existing USB state has no trusted Export Studio baseline",
+            Vec::new(),
+            Vec::new(),
+            "Unowned content will be retained unless an explicit safe rewrite is selected.",
+            Vec::new(),
+        ));
     }
     if let Some(previous) = previous {
         if previous.db_id != db_id && (!previous.tracks.is_empty() || !previous.playlists.is_empty()) {
@@ -1044,8 +1042,7 @@ fn collect_analysis_edits(
         let name = tracks
             .iter()
             .find(|source| source.id == track.library_id)
-            .map(|source| source.title.clone())
-            .unwrap_or_else(|| track.source.clone());
+            .map_or_else(|| track.source.clone(), |source| source.title.clone());
         let mut item = diagnostic(
             format!("cue_grid:track:{}", track.export_id),
             ConflictKind::CueGridChanged,

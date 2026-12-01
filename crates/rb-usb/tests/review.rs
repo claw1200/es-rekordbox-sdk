@@ -209,7 +209,7 @@ fn library_ownership_mismatch_is_a_non_overridable_blocker() {
     let blocker = inspection.diagnostics.iter().find(|item| item.kind == ConflictKind::OwnershipMismatch).unwrap();
     assert_eq!(blocker.severity, Severity::Blocked);
     assert!(blocker.allowed_resolutions.is_empty());
-    let decisions = Decisions { token: inspection.token, resolutions: Default::default() };
+    let decisions = Decisions { token: inspection.token, resolutions: std::collections::BTreeMap::default() };
     assert!(matches!(
         export(volume.path(), &tracks, &playlists, &other_sync, Some(&decisions)),
         Err(rb_usb::engine::ExportError::ReviewRequired(_))

@@ -103,7 +103,7 @@ pub(crate) fn read_bytes(path: &Path, bytes: u64) {
         let mut m = m.borrow_mut();
         match ext.as_str() {
             "dat" | "ext" | "2ex" if path.file_stem().is_some_and(|s| s == "ANLZ0000") => {
-                m.analysis_bytes_read += bytes
+                m.analysis_bytes_read += bytes;
             }
             "mp3" | "wav" | "aif" | "aiff" | "flac" | "m4a" | "ogg" | "opus" | "source" => m.audio_bytes_read += bytes,
             "db" | "pdb" | "db-wal" | "db-shm" => m.database_bytes_read += bytes,
