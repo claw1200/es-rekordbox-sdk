@@ -10,13 +10,24 @@ calls the source-record API `rb_usb::export`.
 
 ## Origin And Ownership
 
-The `rbl-*` crates began as rbxport 1.9.0 at
+Much of this SDK began as rbxport 1.9.0's `rbl-*` crates at
 `7fb4dad3f88a2cc0cecec0e718b4dde408fd7448`, then the [rbxport repository](https://github.com/chrisle/rbxport).
-They have been modified throughout and are not kept in step with upstream: rbxport mixes
-its application into these crates, and this SDK draws its own boundary. They are being
-folded into the `rb-*` crates (see `native/SDK_PLAN.md` in Export Studio, Phase 8). The
-copyright notices, `licenses/rbxport` and GPL obligations stay with the code whatever
-it is renamed to.
+That code has been modified throughout and is not kept in step with upstream: rbxport
+mixes its application into those crates, and this SDK draws its own boundary. By
+2026-12-01 every one had been folded into an `rb-*` crate or removed (see
+`native/SDK_PLAN.md` in Export Studio, Phase 8):
+
+| rbxport crate | Now |
+| --- | --- |
+| `rbl-anlz` | `rb-anlz` |
+| `rbl-audio` | `rb-audio`'s conversion; its analysis decoding was removed |
+| `rbl-core` | `rb-model`, `rb-storage` and `rb-audio`; unused modules removed |
+| `rbl-pdb`, `rbl-onelibrary` | `rb-pdb`, `rb-onelibrary` |
+| `rbl-export` | `rb-usb`'s `engine` module |
+| `rbl-db`, `rbl-index`, `rbl-analysis`, `rbl-devices` | removed |
+
+The copyright notices, `licenses/rbxport` and GPL obligations stay with the code
+whatever it is named.
 
 Upstream is a reference, not a dependency. When rbxport fixes something the SDK needs,
 port that change with a test and name the upstream commit in the commit message and
@@ -57,8 +68,9 @@ not the SDK. Library snapshot and guarded live APIs take explicit database paths
 installed-library discovery remains a separate convenience module.
 
 `rb-usb` owns source-to-engine preparation and application-independent inspection,
-export and recovery APIs. Its public input does not expose internal device
-identities, manifests, fallback tracks or preparation errors. `es-usb` only
+export and recovery APIs. Its service input does not expose internal device
+identities, manifests, fallback tracks or preparation errors; those stay in the
+lower-level `rb_usb::engine`, which its tests drive directly. `es-usb` only
 validates the application job envelope and transports typed inspection, decision
 and recovery requests. The export engine no longer searches the host for settings:
 `rb-usb::Options` supplies the directory explicitly, and settings are staged in

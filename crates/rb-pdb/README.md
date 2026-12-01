@@ -4,7 +4,7 @@ Reads and builds the legacy DeviceSQL database stored as `PIONEER/rekordbox/expo
 
 ## Start here
 
-Read `Pdb::parse`, `PageType`, and row accessors in [`src/lib.rs`](src/lib.rs), then `build::FileBuilder` and the row encoders used by `rbl-export`.
+Read `Pdb::parse`, `PageType`, and row accessors in [`src/lib.rs`](src/lib.rs), then `build::FileBuilder` and the row encoders the export engine in `rb-usb` uses.
 
 Read [`tests/roundtrip.rs`](tests/roundtrip.rs) for existing cases and expected behavior.
 The [manifest](Cargo.toml) lists dependencies and feature flags.

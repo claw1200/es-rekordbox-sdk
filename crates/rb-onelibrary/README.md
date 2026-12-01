@@ -1,6 +1,6 @@
 # rb-onelibrary
 
-Reads and builds the SQLCipher `exportLibrary.db` used by Device Library Plus / OneLibrary. `rbl-export` coordinates it with the legacy `export.pdb` library. It began as rbxport's `rbl-onelibrary`; see [UPSTREAM.md](../../UPSTREAM.md).
+Reads and builds the SQLCipher `exportLibrary.db` used by Device Library Plus / OneLibrary. `rb-usb`'s export engine coordinates it with the legacy `export.pdb` library. It began as rbxport's `rbl-onelibrary`; see [UPSTREAM.md](../../UPSTREAM.md).
 
 ## Start here
 

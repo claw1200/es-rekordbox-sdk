@@ -493,7 +493,7 @@ mod tests {
     #[test]
     fn missing_pdb_property_refuses_name_mirroring_atomically() {
         let volume = tempfile::tempdir().unwrap();
-        rbl_export::create_library(volume.path(), None, &[], None).unwrap();
+        rb_usb::engine::create_library(volume.path(), None, &[], None).unwrap();
         let root = export_root(volume.path());
         let mut builder = rb_pdb::build::FileBuilder::new(4096);
         builder.add_table(6, &[rb_pdb::rows::color_row(1, "Pink")]);
@@ -642,7 +642,7 @@ mod tests {
     #[test]
     fn all_library_settings_round_trip_and_display_does_not_rewrite_databases() {
         let volume = tempfile::tempdir().unwrap();
-        rbl_export::create_library(volume.path(), None, &[], None).unwrap();
+        rb_usb::engine::create_library(volume.path(), None, &[], None).unwrap();
         let current = read(volume.path()).unwrap();
         let mut next = current.clone();
         let library = next.library.as_mut().unwrap();
@@ -678,7 +678,7 @@ mod tests {
     #[test]
     fn a_menu_change_is_written_into_export_pdb_too() {
         let volume = tempfile::tempdir().unwrap();
-        rbl_export::create_library(volume.path(), None, &[], None).unwrap();
+        rb_usb::engine::create_library(volume.path(), None, &[], None).unwrap();
         let current = read(volume.path()).unwrap();
 
         // BPM shown as a category and chosen as the column beside the title.
