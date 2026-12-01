@@ -1,4 +1,4 @@
-//! The whole chain on fixtures: analyse audio, author analysis, export, verify.
+//! The whole chain on fixtures: author analysis for a click track, export, verify.
 //!
 //! No database, no webview, no rekordbox — this is what runs on any machine.
 #![allow(clippy::pedantic, clippy::unwrap_used, clippy::expect_used, clippy::panic)]
@@ -55,37 +55,18 @@ fn analyse_author_export_and_read_it_back() {
     let audio_path = src.path().join("click-128.wav");
     write_click_wav(&audio_path, 128.0, 20.0);
 
-    // 2. Analyse it.
+    // 2. The grid and waveform an analyser would find: a beat every 468.75 ms, loud on each click.
     let audio = rbl_audio::decode_mono(&audio_path, None).unwrap();
-    let analysis = rbl_analysis::analyse(&audio.samples, audio.sample_rate);
-    let detected = rbl_analysis::tempo::nearest_octave(analysis.tempo.bpm, 128.0);
-    assert!((detected - 128.0).abs() < 1.0, "detected {detected}");
-    assert!(!analysis.tempo.beats.is_empty());
-    assert!(!analysis.waveform.columns.is_empty());
-
-    // 3. Author analysis files from what we found.
-    let beats: Vec<rbl_anlz::Beat> = analysis
-        .tempo
-        .beats
-        .iter()
-        .map(|b| rbl_anlz::Beat {
-            beat_number: b.beat_number,
-            tempo_x100: b.tempo_x100,
-            time_ms: b.time_ms,
+    let beats: Vec<rbl_anlz::Beat> = (0..40u16)
+        .map(|index| rbl_anlz::Beat {
+            beat_number: index % 4 + 1,
+            tempo_x100: 12800,
+            time_ms: u32::from(index) * 46875 / 100,
         })
         .collect();
-    let preview: Vec<u8> = analysis
-        .waveform
-        .columns
-        .iter()
-        .map(|c| {
-            // PWAV packs height in the low five bits and whiteness in the top three.
-            let height = u32::from(c.peak) * 31 / 255;
-            let whiteness = u32::from(c.high) * 7 / 255;
-            u8::try_from((whiteness << 5) | height).unwrap_or(0)
-        })
-        .collect();
+    let preview: Vec<u8> = (0..400).map(|column| if column % 10 == 0 { 0b1111_1111 } else { 0b0010_0011 }).collect();
 
+    // 3. Author analysis files from it.
     let mut builder = rbl_anlz::AnlzBuilder::new();
     builder
         .path(&audio_path.to_string_lossy())
@@ -106,8 +87,7 @@ fn analyse_author_export_and_read_it_back() {
         title: "Click 128".into(),
         artist: "Test".into(),
         album: "Fixtures".into(),
-        key: analysis.key.as_ref().map(|k| k.name.clone()).unwrap_or_default(),
-        bpm_x100: (detected * 100.0).round() as u32,
+        bpm_x100: 12800,
         duration_sec: audio.duration_secs() as u16,
         analysis: vec![("DAT".into(), dat)],
         ..rbl_export::SourceTrack::default()

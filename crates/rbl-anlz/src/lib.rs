@@ -651,7 +651,7 @@ impl Anlz {
     /// form 36 of 400 reference `.EXT` files carry [OBS] — the shape
     /// rekordbox 7.2.11 accepted on a registered analysis and left in place
     /// when it loaded the track (recorded 2026-09-17, see
-    /// `rbl-db/src/write.rs`).
+    /// rbxport's `rbl-db/src/write.rs`).
     #[must_use]
     pub fn with_extended_grid_cleared(&self) -> Option<Vec<u8>> {
         let at = self

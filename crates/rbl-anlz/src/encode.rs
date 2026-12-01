@@ -389,8 +389,8 @@ const CUE_LISTS: [&[u8; 4]; 2] = [b"PCOB", b"PCO2"];
 ///
 /// [OBS] 26 of 26 `.DAT`s sampled from a rekordbox 7.2.14 library's share
 /// tree (issue #323), all 32 rekordbox 7.2.19 wrote for its demo tracks, and
-/// 300 of 300 in the reference library (`crates/rbl-analysis/docs/validation/
-/// multitempo.md`). [static, rekordbox 7.2.19 macOS arm64]
+/// 300 of 300 in the reference library (rbxport's `crates/rbl-analysis/docs/
+/// validation/multitempo.md`). [static, rekordbox 7.2.19 macOS arm64]
 /// `CMusicAnalyzeFile::get_new_format_ppth` (`0x100656bac`) builds it for a
 /// local file as `s_new_ppth_prefix + "/" + File(path).getFileName()`, and
 /// `CAnalyzerIF::getMusicAnalyzeFileHandleFromAnalyzePath` (`0x101625fc8`)

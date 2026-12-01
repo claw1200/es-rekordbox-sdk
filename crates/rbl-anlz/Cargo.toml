@@ -16,7 +16,5 @@ thiserror = { workspace = true }
 tracing = { workspace = true }
 
 [dev-dependencies]
-rbl-db = { path = "../rbl-db" }
-rbl-index = { path = "../rbl-index" }
 tempfile = "3"
 dirs = "5"

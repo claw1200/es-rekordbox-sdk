@@ -1,5 +1,5 @@
 //! Choosing what Windows should remove to eject a drive, kept free of Win32 calls so it is tested
-//! on every platform. Ported from `rbl-devices`.
+//! on every platform. Ported from rbxport's `rbl-devices`.
 
 use std::path::Path;
 

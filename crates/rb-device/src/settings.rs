@@ -1,4 +1,4 @@
-//! Per-device display and browse settings, ported from `rbl-devices`.
+//! Per-device display and browse settings, ported from rbxport's `rbl-devices`.
 //!
 //! Display choices live in `DEVSETTING.DAT`; browse categories, sort options,
 //! the sub-column, device name and color labels live in `exportLibrary.db`.
@@ -378,7 +378,7 @@ fn updated_pdb(
         next = rbl_pdb::build::replace_single_page_table(&next, 6, &rows)
             .ok_or_else(|| SettingsError::Invalid("Cannot update export.pdb color labels".into()))?;
         // A player that reads only export.pdb takes its Category, Sort and Column settings from here. A stick
-        // written without these tables keeps them as they are, as rbl-devices does.
+        // written without these tables keeps them as they are, as rbxport's `rbl-devices` does.
         let (categories, sorts) = rbl_export::menu_rows(library);
         for (page_type, rows) in [(17, categories), (18, sorts)] {
             if let Some(replaced) = rbl_pdb::build::replace_single_page_table(&next, page_type, &rows) {

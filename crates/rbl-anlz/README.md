@@ -2,7 +2,7 @@
 
 [Crate index](../README.md) · [Architecture](../../docs/development/architecture.md)
 
-Parses, preserves, edits, and authors rekordbox analysis files (`.DAT`, `.EXT`, `.2EX`). It handles format bytes; `rbl-analysis` computes DSP results.
+Parses, preserves, edits, and authors rekordbox analysis files (`.DAT`, `.EXT`, `.2EX`). It handles format bytes; it does not analyse audio.
 
 ## Start here
 
