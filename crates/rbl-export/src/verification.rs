@@ -225,9 +225,9 @@ fn verify_track_records(root: &Path, errors: &mut Vec<String>) -> Result<()> {
     // ignored. Check the on-disk discriminator and playback format too.
     let pdb_path = root.join(crate::export_root_name(root)?).join("rekordbox/export.pdb");
     let bytes = std::fs::read(pdb_path)?;
-    let pdb = rbl_pdb::Pdb::parse(&bytes)
+    let pdb = rb_pdb::Pdb::parse(&bytes)
         .map_err(|e| crate::ExportError::Conflict(format!("Invalid Device Library: {e}")))?;
-    let one = rbl_onelibrary::ExportLibrary::open_read_only(&root.join(crate::export_root_name(root)?).join("rekordbox/exportLibrary.db"))
+    let one = rb_onelibrary::ExportLibrary::open_read_only(&root.join(crate::export_root_name(root)?).join("rekordbox/exportLibrary.db"))
         .map_err(|e| crate::ExportError::OneLibrary(e.to_string()))?;
     let mut query = one.connection().prepare("SELECT content_id, COALESCE(isHotCueAutoLoadOn,0) FROM content")
         .map_err(|e| crate::ExportError::OneLibrary(e.to_string()))?;
@@ -235,10 +235,10 @@ fn verify_track_records(root: &Path, errors: &mut Vec<String>) -> Result<()> {
         .map_err(|e| crate::ExportError::OneLibrary(e.to_string()))?
         .collect::<std::result::Result<std::collections::BTreeMap<_,_>,_>>()
         .map_err(|e| crate::ExportError::OneLibrary(e.to_string()))?;
-    if let Some(table) = pdb.table(rbl_pdb::PageType::Tracks) {
+    if let Some(table) = pdb.table(rb_pdb::PageType::Tracks) {
         for row in pdb.rows(table) {
             let id = pdb.u4_at(row, 0x48);
-            let auto_load = pdb.string_ref(row, 0x5e + rbl_pdb::rows::slot::HOT_CUE_AUTO_LOAD * 2) == "ON";
+            let auto_load = pdb.string_ref(row, 0x5e + rb_pdb::rows::slot::HOT_CUE_AUTO_LOAD * 2) == "ON";
             if flags.get(&id).is_some_and(|expected| *expected != auto_load) {
                 errors.push(format!("Track {id}: hot-cue auto-load disagrees between databases"));
             }
@@ -249,7 +249,7 @@ fn verify_track_records(root: &Path, errors: &mut Vec<String>) -> Result<()> {
                 errors.push(format!("Track {id}: missing DeviceSQL record trailer"));
             }
             let filename = pdb.string_ref(row, 0x5e + 19 * 2);
-            let expected = rbl_pdb::rows::audio_file_type(&filename);
+            let expected = rb_pdb::rows::audio_file_type(&filename);
             if expected != 0 && pdb.u2_at(row, 0x5a) != expected {
                 errors.push(format!("Track {id}: DeviceSQL audio format does not match {filename}"));
             }

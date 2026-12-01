@@ -14,7 +14,7 @@ supported behavior from [rbl-devices settings](https://github.com/chrisle/rbxpor
   display (Classic/Alphanumeric), current position (Center/Left), CRC validation.
 - Existing `exportLibrary.db`: name, category and sort visibility/order,
   sub-column, color labels and OneLibrary background, through the shipped
-  [OneLibrary settings codec](crates/rbl-onelibrary/src/settings.rs).
+  [OneLibrary settings codec](crates/rb-onelibrary/src/settings.rs).
 - Existing `export.pdb`: Device Library background; mirrored name/color labels
   when changing the OneLibrary settings. Neither API provides independent
   name/color-label editing for a Device Library-only stick.

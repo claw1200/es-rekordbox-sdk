@@ -17,8 +17,8 @@ rb-audio = { path = "../rb-audio" }
 tempfile = "3"
 rb-storage = { path = "../rb-storage" }
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
-rbl-pdb = { path = "../rbl-pdb" }
-rbl-onelibrary = { path = "../rbl-onelibrary" }
+rb-pdb = { path = "../rb-pdb" }
+rb-onelibrary = { path = "../rb-onelibrary" }
 rb-anlz = { path = "../rb-anlz" }
 rb-model = { path = "../rb-model" }
 serde = { workspace = true }
@@ -31,7 +31,7 @@ rusqlite = { version = "0.40", features = ["bundled-sqlcipher-vendored-openssl"]
 tempfile = "3"
 rb-anlz = { path = "../rb-anlz" }
 rb-audio = { path = "../rb-audio" }
-rbl-onelibrary = { path = "../rbl-onelibrary" }
+rb-onelibrary = { path = "../rb-onelibrary" }
 
 # `statfs`, for the type of a mounted test volume (`tests/removable_media.rs`).
 # Already in the lock through rb-storage.

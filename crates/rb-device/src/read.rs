@@ -32,7 +32,7 @@ pub fn read_kind(volume: &Path, kind: LibraryKind) -> Result<Option<Device>> {
             if !path.is_file() {
                 return Ok(None);
             }
-            let library = rbl_onelibrary::ExportLibrary::open_read_only(&path).map_err(db)?;
+            let library = rb_onelibrary::ExportLibrary::open_read_only(&path).map_err(db)?;
             Ok(Some(from_onelibrary(library.connection(), root_name).map_err(db)?))
         }
         LibraryKind::DeviceLibrary => {
@@ -219,8 +219,8 @@ fn file_type_of(name: &str) -> i64 {
 }
 
 fn from_pdb(bytes: &[u8], root_name: &str) -> Result<Device> {
-    use rbl_pdb::PageType;
-    let pdb = rbl_pdb::Pdb::parse(bytes).map_err(db)?;
+    use rb_pdb::PageType;
+    let pdb = rb_pdb::Pdb::parse(bytes).map_err(db)?;
     let named = |kind: PageType| -> HashMap<u32, String> {
         pdb.table(kind).map(|t| pdb.named_rows(t).into_iter().map(|r| (r.id, r.name)).collect()).unwrap_or_default()
     };

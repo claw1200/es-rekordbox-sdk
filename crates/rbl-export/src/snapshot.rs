@@ -485,9 +485,9 @@ pub(crate) fn legacy_playlist_ids_with(legacy: &Library, one: &Library, floor: u
 
 /// The legacy `export.pdb` side of [`Snapshot::read_at`].
 fn read_legacy_into(out: &mut Snapshot, pdb: &Path) -> Result<()> {
-    use rbl_pdb::PageType;
+    use rb_pdb::PageType;
     let bytes = std::fs::read(pdb)?;
-    let parsed = rbl_pdb::Pdb::parse(&bytes)
+    let parsed = rb_pdb::Pdb::parse(&bytes)
         .map_err(|e| ExportError::IntegrityFailure(format!("Cannot read Device Library: {e}")))?;
     out.legacy_background = parsed.property().map_or(0, |p| p.background_color);
     let tracks = parsed
@@ -574,7 +574,7 @@ fn read_legacy_into(out: &mut Snapshot, pdb: &Path) -> Result<()> {
 }
 /// The `OneLibrary` (`exportLibrary.db`) side of [`Snapshot::read_at`].
 fn read_one_into(out: &mut Snapshot, path: &Path) -> Result<()> {
-    let db = rbl_onelibrary::ExportLibrary::open_read_only(path)
+    let db = rb_onelibrary::ExportLibrary::open_read_only(path)
         .map_err(|error| ExportError::IntegrityFailure(format!("Cannot open OneLibrary: {error}")))?;
     let conn = db.connection();
     conn.execute_batch("BEGIN").map_err(|error| ExportError::IntegrityFailure(format!("Cannot read OneLibrary transaction: {error}")))?;
@@ -587,7 +587,7 @@ fn read_one_into(out: &mut Snapshot, path: &Path) -> Result<()> {
     let version: String = conn
         .query_row("SELECT dbVersion FROM property LIMIT 1", [], |r| r.get(0))
         .map_err(|error| ExportError::IntegrityFailure(format!("Cannot read OneLibrary schema version: {error}")))?;
-    if version != rbl_onelibrary::build::DB_VERSION {
+    if version != rb_onelibrary::build::DB_VERSION {
         return Err(ExportError::UnsupportedSchema(format!("Unsupported OneLibrary schema {version}; the device was left unchanged.")));
     }
     read_one_library(&db, out).map_err(|error| ExportError::IntegrityFailure(format!("Cannot read OneLibrary contents: {error}")))?;
@@ -596,7 +596,7 @@ fn read_one_into(out: &mut Snapshot, path: &Path) -> Result<()> {
 }
 
 /// The tracks and playlists half of [`read_one_into`].
-fn read_one_library(db: &rbl_onelibrary::ExportLibrary, out: &mut Snapshot) -> Result<()> {
+fn read_one_library(db: &rb_onelibrary::ExportLibrary, out: &mut Snapshot) -> Result<()> {
     let conn = db.connection();
     let mut q = conn.prepare("SELECT content_id, COALESCE(title,''), COALESCE(path,''), COALESCE(analysisDataFilePath,''), COALESCE(bpmx100,0), COALESCE(rating,0), COALESCE(color_id,0), COALESCE(djComment,''), COALESCE(masterDbId,0), COALESCE(masterContentId,0), COALESCE((SELECT name FROM artist WHERE artist_id=content.artist_id_artist),''), COALESCE((SELECT name FROM album WHERE album_id=content.album_id),''), COALESCE((SELECT name FROM genre WHERE genre_id=content.genre_id),''), COALESCE((SELECT name FROM label WHERE label_id=content.label_id),''), COALESCE((SELECT name FROM key WHERE key_id=content.key_id),'') FROM content ORDER BY content_id").map_err(sql)?;
     let rows = q
@@ -659,7 +659,7 @@ fn read_one_library(db: &rbl_onelibrary::ExportLibrary, out: &mut Snapshot) -> R
 }
 
 /// The play history, My Tags and cue fingerprints half of [`read_one_into`].
-fn read_one_history_and_tags(db: &rbl_onelibrary::ExportLibrary, out: &mut Snapshot) -> Result<()> {
+fn read_one_history_and_tags(db: &rb_onelibrary::ExportLibrary, out: &mut Snapshot) -> Result<()> {
     use std::fmt::Write as _;
     let conn = db.connection();
     let mut q = conn.prepare("SELECT history_id, COALESCE(history_id_parent,0), COALESCE(name,''), COALESCE(attribute,0), COALESCE(sequenceNo,0) FROM history ORDER BY history_id").map_err(sql)?;
@@ -824,7 +824,7 @@ impl Library {
 /// `{:?}|` of every column of `SELECT * FROM cue`, and `content_id` is the
 /// second column in both rekordbox's `exportLibrary.db` schema [OBS
 /// alphatheta-docs platform/rekordbox-onelibrary-reference.md] and this
-/// exporter's (`rbl_onelibrary::build`). `None` when the row does not have
+/// exporter's (`rb_onelibrary::build`). `None` when the row does not have
 /// that shape.
 pub(crate) fn cue_content(row: &str) -> Option<u32> {
     row.split('|').nth(1)?.strip_prefix("Integer(")?.strip_suffix(')')?.parse().ok()

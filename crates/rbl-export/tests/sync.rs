@@ -228,13 +228,13 @@ fn a_skipped_track_does_not_shift_the_playlist_under_the_ones_after_it() {
     // The playlist named indices 0 and 1; only index 1 was written, and it must
     // be the track that survived, not the one that took its place in the list.
     let bytes = std::fs::read(dest.path().join("PIONEER/rekordbox/export.pdb")).unwrap();
-    let pdb = rbl_pdb::Pdb::parse(&bytes).unwrap();
+    let pdb = rb_pdb::Pdb::parse(&bytes).unwrap();
     let entries = pdb
-        .table(rbl_pdb::PageType::PlaylistEntries)
+        .table(rb_pdb::PageType::PlaylistEntries)
         .map(|t| pdb.playlist_entries(t))
         .unwrap_or_default();
     assert_eq!(entries.len(), 1);
-    let rows = pdb.track_rows(pdb.table(rbl_pdb::PageType::Tracks).unwrap());
+    let rows = pdb.track_rows(pdb.table(rb_pdb::PageType::Tracks).unwrap());
     assert_eq!(rows.len(), 1);
     assert_eq!(entries[0].track_id, rows[0].id, "the entry names the track that was written");
     assert_eq!(rows[0].title, "Present");
@@ -283,7 +283,7 @@ fn a_file_deleted_off_the_stick_is_put_back() {
 
 #[test]
 fn a_sync_keeps_the_settings_the_stick_already_carries() {
-    use rbl_onelibrary::settings::StickSettings;
+    use rb_onelibrary::settings::StickSettings;
 
     let src = tempfile::tempdir().unwrap();
     let dest = common::stick();
@@ -309,18 +309,18 @@ fn a_sync_keeps_the_settings_the_stick_already_carries() {
     // export.pdb carries the categories, sorts and column too: a player that
     // reads only it showed the defaults until #619.
     let bytes = std::fs::read(dest.path().join("PIONEER/rekordbox/export.pdb")).unwrap();
-    let pdb = rbl_pdb::Pdb::parse(&bytes).unwrap();
+    let pdb = rb_pdb::Pdb::parse(&bytes).unwrap();
     let rows = |kind| {
         let table = pdb.table(kind).unwrap();
         pdb.rows(table).iter().map(|row| bytes[row.offset..row.offset + 8].to_vec()).collect::<Vec<_>>()
     };
     let (categories, sorts) = rbl_export::menu_rows(&settings);
-    assert_eq!(rows(rbl_pdb::PageType::Categories), categories);
-    assert_eq!(rows(rbl_pdb::PageType::Sorts), sorts);
+    assert_eq!(rows(rb_pdb::PageType::Categories), categories);
+    assert_eq!(rows(rb_pdb::PageType::Sorts), sorts);
     // And the bytes themselves: GENRE shown eleventh, KEY the right column,
     // COMMENTS no longer the right column.
-    assert!(rows(rbl_pdb::PageType::Categories).contains(&vec![0x01, 0x00, 0x01, 0x00, 0x63, 0x00, 0x0b, 0x00]));
-    let sorts_written = rows(rbl_pdb::PageType::Sorts);
+    assert!(rows(rb_pdb::PageType::Categories).contains(&vec![0x01, 0x00, 0x01, 0x00, 0x63, 0x00, 0x0b, 0x00]));
+    let sorts_written = rows(rb_pdb::PageType::Sorts);
     assert!(sorts_written.contains(&vec![0x0b, 0x00, 0x0c, 0x00, 0x02, 0x07, 0x00, 0x00]));
     assert!(sorts_written.contains(&vec![0x15, 0x00, 0x07, 0x00, 0x01, 0x00, 0x00, 0x00]));
 }

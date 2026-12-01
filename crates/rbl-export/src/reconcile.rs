@@ -750,7 +750,7 @@ fn read_sources(root: &Path, before: &Snapshot) -> Result<BTreeMap<u32, SourceTr
 
 /// `OneLibrary`'s share of [`sources`]: every track it has metadata for.
 fn sources_from_one(root: &Path, dir: &Path, out: &mut BTreeMap<u32, SourceTrack>) -> Result<()> {
-    let db = rbl_onelibrary::ExportLibrary::open_read_only(&dir.join("exportLibrary.db"))
+    let db = rb_onelibrary::ExportLibrary::open_read_only(&dir.join("exportLibrary.db"))
         .map_err(sql)?;
     let mut q = db.connection().prepare("SELECT c.content_id, COALESCE(c.title,''), COALESCE(a.name,''), COALESCE(al.name,''), COALESCE(g.name,''), COALESCE(l.name,''), COALESCE(k.name,''), COALESCE(c.djComment,''), COALESCE(c.dateAdded,''), COALESCE(c.releaseDate,''), COALESCE(c.bpmx100,0), COALESCE(c.length,0), COALESCE(c.rating,0), COALESCE(c.color_id,0), COALESCE(c.releaseYear,0), COALESCE(c.bitrate,0), COALESCE(c.samplingRate,0), COALESCE(c.fileSize,0), COALESCE(i.path,''), COALESCE(c.trackNo,0), COALESCE(c.discNo,0), COALESCE(c.bitDepth,0), COALESCE(c.djPlayCount,0), COALESCE(c.analysedBits,0), COALESCE(c.isHotCueAutoLoadOn,0), COALESCE(c.dateCreated,''), COALESCE(c.isrc,'') FROM content c LEFT JOIN artist a ON a.artist_id=c.artist_id_artist LEFT JOIN album al ON al.album_id=c.album_id LEFT JOIN genre g ON g.genre_id=c.genre_id LEFT JOIN label l ON l.label_id=c.label_id LEFT JOIN key k ON k.key_id=c.key_id LEFT JOIN image i ON i.image_id=c.image_id").map_err(sql)?;
     let rows = q
@@ -800,9 +800,9 @@ fn sources_from_one(root: &Path, dir: &Path, out: &mut BTreeMap<u32, SourceTrack
 /// The legacy database's share of [`sources`]: whatever `OneLibrary` did not
 /// already provide (`or_insert`), since both name the same tracks.
 fn sources_from_legacy(root: &Path, dir: &Path, out: &mut BTreeMap<u32, SourceTrack>) -> Result<()> {
-    use rbl_pdb::PageType;
+    use rb_pdb::PageType;
     let bytes = std::fs::read(dir.join("export.pdb"))?;
-    let pdb = rbl_pdb::Pdb::parse(&bytes).map_err(sql)?;
+    let pdb = rb_pdb::Pdb::parse(&bytes).map_err(sql)?;
     let names = |kind| -> BTreeMap<u32, String> {
         pdb.table(kind)
             .map(|t| {

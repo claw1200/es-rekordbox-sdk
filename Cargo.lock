@@ -641,10 +641,10 @@ dependencies = [
  "fs2",
  "plist",
  "rb-anlz",
+ "rb-onelibrary",
+ "rb-pdb",
  "rb-storage",
  "rbl-export",
- "rbl-onelibrary",
- "rbl-pdb",
  "rusqlite",
  "serde",
  "serde_json",
@@ -671,6 +671,28 @@ version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "rb-onelibrary"
+version = "0.1.0"
+dependencies = [
+ "flate2",
+ "rb-anlz",
+ "rb-model",
+ "rb-storage",
+ "rusqlite",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tracing",
+]
+
+[[package]]
+name = "rb-pdb"
+version = "0.1.0"
+dependencies = [
+ "thiserror 2.0.21",
+ "tracing",
 ]
 
 [[package]]
@@ -709,9 +731,9 @@ dependencies = [
  "rb-anlz",
  "rb-audio",
  "rb-model",
+ "rb-onelibrary",
+ "rb-pdb",
  "rb-storage",
- "rbl-onelibrary",
- "rbl-pdb",
  "rusqlite",
  "rustix",
  "serde",
@@ -720,28 +742,6 @@ dependencies = [
  "thiserror 2.0.21",
  "tracing",
  "unicode-normalization",
-]
-
-[[package]]
-name = "rbl-onelibrary"
-version = "1.9.0"
-dependencies = [
- "flate2",
- "rb-anlz",
- "rb-model",
- "rb-storage",
- "rusqlite",
- "tempfile",
- "thiserror 2.0.21",
- "tracing",
-]
-
-[[package]]
-name = "rbl-pdb"
-version = "1.9.0"
-dependencies = [
- "thiserror 2.0.21",
- "tracing",
 ]
 
 [[package]]

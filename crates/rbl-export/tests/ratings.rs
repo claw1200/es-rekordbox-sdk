@@ -28,7 +28,7 @@ fn exported_one_library_ratings_are_raw_star_counts() {
     let usb = common::stick();
     export_stars(usb.path(), source.path());
 
-    let db = rbl_onelibrary::ExportLibrary::open_read_only(
+    let db = rb_onelibrary::ExportLibrary::open_read_only(
         &usb.path().join("PIONEER/rekordbox/exportLibrary.db"),
     ).unwrap();
     let mut query = db.connection().prepare("SELECT rating FROM content ORDER BY content_id").unwrap();
@@ -47,7 +47,7 @@ fn one_library_star_counts_survive_snapshot_and_legacy_conversion() {
     let db = rusqlite::Connection::open(dir.join("exportLibrary.db")).unwrap();
     db.pragma_update(None, "cipher", "sqlcipher").unwrap();
     db.pragma_update(None, "legacy", 4).unwrap();
-    db.pragma_update(None, "key", rbl_onelibrary::key::passphrase().unwrap()).unwrap();
+    db.pragma_update(None, "key", rb_onelibrary::key::passphrase().unwrap()).unwrap();
     db.execute("UPDATE content SET rating = content_id - 1", []).unwrap();
     drop(db);
     std::fs::remove_file(dir.join("export.pdb")).unwrap();
@@ -71,7 +71,7 @@ fn resync_repairs_the_old_xml_scale_without_discarding_other_device_edits() {
     let db = rusqlite::Connection::open(usb.path().join("PIONEER/rekordbox/exportLibrary.db")).unwrap();
     db.pragma_update(None, "cipher", "sqlcipher").unwrap();
     db.pragma_update(None, "legacy", 4).unwrap();
-    db.pragma_update(None, "key", rbl_onelibrary::key::passphrase().unwrap()).unwrap();
+    db.pragma_update(None, "key", rb_onelibrary::key::passphrase().unwrap()).unwrap();
     db.execute("UPDATE content SET rating=rating*51", []).unwrap();
     drop(db);
     export_stars(usb.path(), source.path());
@@ -82,7 +82,7 @@ fn resync_repairs_the_old_xml_scale_without_discarding_other_device_edits() {
     let db = rusqlite::Connection::open(usb.path().join("PIONEER/rekordbox/exportLibrary.db")).unwrap();
     db.pragma_update(None, "cipher", "sqlcipher").unwrap();
     db.pragma_update(None, "legacy", 4).unwrap();
-    db.pragma_update(None, "key", rbl_onelibrary::key::passphrase().unwrap()).unwrap();
+    db.pragma_update(None, "key", rb_onelibrary::key::passphrase().unwrap()).unwrap();
     db.execute("UPDATE content SET rating=rating*51, djComment='Device edit' WHERE content_id=6", []).unwrap();
     drop(db);
     let tracks = (0..=5).map(|rating| rbl_export::SourceTrack {
@@ -99,7 +99,7 @@ fn resync_repairs_the_old_xml_scale_without_discarding_other_device_edits() {
 }
 
 fn raw_one_library_ratings(root: &Path) -> Vec<i64> {
-    let db = rbl_onelibrary::ExportLibrary::open_read_only(
+    let db = rb_onelibrary::ExportLibrary::open_read_only(
         &root.join("PIONEER/rekordbox/exportLibrary.db"),
     ).unwrap();
     let mut query = db.connection().prepare("SELECT rating FROM content ORDER BY content_id").unwrap();
@@ -119,7 +119,7 @@ fn resync_rewrites_an_old_scaled_stick_as_raw_star_counts() {
     let db = rusqlite::Connection::open(usb.path().join("PIONEER/rekordbox/exportLibrary.db")).unwrap();
     db.pragma_update(None, "cipher", "sqlcipher").unwrap();
     db.pragma_update(None, "legacy", 4).unwrap();
-    db.pragma_update(None, "key", rbl_onelibrary::key::passphrase().unwrap()).unwrap();
+    db.pragma_update(None, "key", rb_onelibrary::key::passphrase().unwrap()).unwrap();
     db.execute("UPDATE content SET rating=rating*51", []).unwrap();
     drop(db);
     assert_eq!(raw_one_library_ratings(usb.path()), vec![0, 51, 102, 153, 204, 255]);

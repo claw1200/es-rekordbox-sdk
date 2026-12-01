@@ -36,8 +36,8 @@ pub use converter::{AudioConverter, ConvertedAudio};
 use converter::Target;
 pub use sync_record::{SyncNode, SyncRecord, SyncSource};
 
-use rbl_pdb::build::FileBuilder;
-use rbl_pdb::rows::{
+use rb_pdb::build::FileBuilder;
+use rb_pdb::rows::{
     artwork_row,
     album_row, artist_row, color_row, key_row, playlist_entry_row, playlist_row,
     simple_named_row, track_row, TrackInput,
@@ -888,7 +888,7 @@ pub fn export_with(
     destination: &Path,
     tracks: &[SourceTrack],
     playlists: &[SourcePlaylist],
-    defaults: Option<&rbl_onelibrary::settings::StickSettings>,
+    defaults: Option<&rb_onelibrary::settings::StickSettings>,
 ) -> Result<ExportReport> {
     export_full(destination, tracks, playlists, &[], defaults, None, &mut |_| {})
 }
@@ -905,7 +905,7 @@ pub fn export_full(
     tracks: &[SourceTrack],
     playlists: &[SourcePlaylist],
     my_tags: &[SourceMyTag],
-    defaults: Option<&rbl_onelibrary::settings::StickSettings>,
+    defaults: Option<&rb_onelibrary::settings::StickSettings>,
     sync: Option<&SyncSource>,
     progress: &mut dyn FnMut(&ExportProgress),
 ) -> Result<ExportReport> {
@@ -927,7 +927,7 @@ impl CompatibilityFormat {
 
 #[derive(Default)]
 pub struct ExportOptions<'a> {
-    pub defaults: Option<&'a rbl_onelibrary::settings::StickSettings>,
+    pub defaults: Option<&'a rb_onelibrary::settings::StickSettings>,
     pub sync: Option<&'a SyncSource>,
     pub compatibility: Option<CompatibilityFormat>,
     /// Convert every track `wants` says needs it with the caller's encoder. Not combined with `compatibility`.
@@ -1790,7 +1790,7 @@ fn export_cancellable_inner(
     // Carry device colour labels into both database formats.
     let existing_database = db_dir.join("exportLibrary.db");
     let settings = if existing_database.exists() {
-        Some(rbl_onelibrary::settings::StickSettings::read(&existing_database).map_err(|e| one_library_error(&e))?)
+        Some(rb_onelibrary::settings::StickSettings::read(&existing_database).map_err(|e| one_library_error(&e))?)
     } else { None };
     // The artwork table names the small image of each; a player derives the
     // others from the same name [ASSUME: what the `artwork` row of a
@@ -2104,7 +2104,7 @@ fn refuse_rows_too_long_for_a_page(
     playlist_rows: &[Vec<u8>],
     playlists: &[SourcePlaylist],
 ) -> Result<()> {
-    let limit = rbl_pdb::build::max_row_len(PAGE_SIZE);
+    let limit = rb_pdb::build::max_row_len(PAGE_SIZE);
     if let Some((row, track)) = track_rows.iter().zip(tracks).find(|(row, _)| row.len() > limit) {
         return Err(ExportError::Conflict(format!(
             "'{}' has more text in its title, comment and other tags than export.pdb can hold for one track ({} bytes; at most {limit}). Shorten them and sync again; the USB was left as it was.",
@@ -2298,13 +2298,13 @@ struct PdbTables<'a> {
     /// Empty on a stick with no artwork, and on a blank one.
     artwork: &'a [Vec<u8>],
     history: &'a [snapshot::History],
-    colors: &'a [rbl_onelibrary::settings::ColorName],
+    colors: &'a [rb_onelibrary::settings::ColorName],
     /// `property.deviceName` in `exportLibrary.db`; the PDB carries a copy.
     device_name: &'a str,
     /// "Background Color : Device Library", carried from the stick.
     background: u8,
     /// The stick's browse categories and sorts; `None` writes the defaults.
-    menus: Option<&'a rbl_onelibrary::settings::StickSettings>,
+    menus: Option<&'a rb_onelibrary::settings::StickSettings>,
 }
 
 /// The `categories` (type 17) and `sorts` (type 18) rows of `export.pdb`
@@ -2316,9 +2316,9 @@ struct PdbTables<'a> {
 /// `exportLibrary.db` gets them, so both describe the same menu. The
 /// defaults give rekordbox's reference bytes.
 #[must_use]
-pub fn menu_rows(settings: &rbl_onelibrary::settings::StickSettings) -> (Vec<Vec<u8>>, Vec<Vec<u8>>) {
-    use rbl_onelibrary::build::reference::MENU_ITEMS;
-    use rbl_onelibrary::settings::{renumbered, MenuSlot};
+pub fn menu_rows(settings: &rb_onelibrary::settings::StickSettings) -> (Vec<Vec<u8>>, Vec<Vec<u8>>) {
+    use rb_onelibrary::build::reference::MENU_ITEMS;
+    use rb_onelibrary::settings::{renumbered, MenuSlot};
     let ordered = |slots: &[MenuSlot]| {
         let known = |s: &MenuSlot| MENU_ITEMS.iter().any(|(id, _, _)| *id == s.menu_item);
         let mut slots: Vec<MenuSlot> = renumbered(slots).into_iter().filter(known).collect();
@@ -2328,13 +2328,13 @@ pub fn menu_rows(settings: &rbl_onelibrary::settings::StickSettings) -> (Vec<Vec
     let id = |value: i64| u16::try_from(value).unwrap_or(0);
     let categories = ordered(&settings.categories)
         .iter()
-        .map(|s| rbl_pdb::rows::category_row(id(s.menu_item), id(s.id), s.visible, id(s.seq)))
+        .map(|s| rb_pdb::rows::category_row(id(s.menu_item), id(s.id), s.visible, id(s.seq)))
         .collect();
     let sorts = ordered(&settings.sorts)
         .iter()
         .map(|s| {
             let seq = u8::try_from(s.seq).unwrap_or(0);
-            rbl_pdb::rows::sort_row(id(s.menu_item), id(s.id), s.visible, seq, settings.sub_column == Some(s.menu_item))
+            rb_pdb::rows::sort_row(id(s.menu_item), id(s.id), s.visible, seq, settings.sub_column == Some(s.menu_item))
         })
         .collect();
     (categories, sorts)
@@ -2343,17 +2343,17 @@ pub fn menu_rows(settings: &rbl_onelibrary::settings::StickSettings) -> (Vec<Vec
 /// Builds `export.pdb` with the twenty tables rekordbox writes, in its
 /// order: the eight the library fills, the eight colours, the artwork
 /// (type 13) among six that are always empty (types 9 to 15), the browse column
-/// names (`rbl_pdb::reference`), the browse categories and sorts
+/// names (`rb_pdb::reference`), the browse categories and sorts
 /// ([`menu_rows`]), and the
 /// one `property` row: device name, track count, the export's date and the
 /// Device Library background colour [OBS 7.2.14]. A player looks the table
 /// list up by type, so the empty ones have to be there.
 ///
 /// Rows that open with a subtype word carry their slot on the page, as
-/// rekordbox's do; see [`rbl_pdb::rows::set_index_shift`].
+/// rekordbox's do; see [`rb_pdb::rows::set_index_shift`].
 fn build_pdb(tables: &PdbTables<'_>) -> Vec<u8> {
-    use rbl_pdb::reference;
-    use rbl_pdb::rows::set_index_shift;
+    use rb_pdb::reference;
+    use rb_pdb::rows::set_index_shift;
     let numbered = |row: &mut Vec<u8>, slot: u16| set_index_shift(row, slot);
     let mut file = FileBuilder::new(PAGE_SIZE);
     file.add_table_numbered(0, tables.tracks, numbered);
@@ -2400,14 +2400,14 @@ fn build_pdb(tables: &PdbTables<'_>) -> Vec<u8> {
     file.add_table(17, &categories);
     file.add_table(18, &sorts);
     // The local day, as rekordbox dates the export where the machine is.
-    let property = rbl_pdb::rows::PdbProperty {
+    let property = rb_pdb::rows::PdbProperty {
         device_name: tables.device_name.to_owned(),
         contents: u32::try_from(tables.tracks.len()).unwrap_or(u32::MAX),
         created_date: crate::time::local_date(),
         background_color: tables.background,
-        ..rbl_pdb::rows::PdbProperty::default()
+        ..rb_pdb::rows::PdbProperty::default()
     };
-    file.add_table_numbered(19, &rbl_pdb::rows::property_row(&property).map_or_else(Vec::new, |row| vec![row]), numbered);
+    file.add_table_numbered(19, &rb_pdb::rows::property_row(&property).map_or_else(Vec::new, |row| vec![row]), numbered);
     file.finish()
 }
 
@@ -2419,7 +2419,7 @@ fn build_pdb(tables: &PdbTables<'_>) -> Vec<u8> {
 /// exported. A stick that already has a database is left alone.
 pub fn create_library(
     destination: &Path,
-    defaults: Option<&rbl_onelibrary::settings::StickSettings>,
+    defaults: Option<&rb_onelibrary::settings::StickSettings>,
     my_tags: &[SourceMyTag],
     sync: Option<&SyncSource>,
 ) -> Result<bool> {
@@ -2429,7 +2429,7 @@ pub fn create_library(
 /// [`create_library`], choosing the rekordbox root for a blank volume.
 pub fn create_library_with_root(
     destination: &Path,
-    defaults: Option<&rbl_onelibrary::settings::StickSettings>,
+    defaults: Option<&rb_onelibrary::settings::StickSettings>,
     my_tags: &[SourceMyTag],
     sync: Option<&SyncSource>,
     preferred_root: Option<ExportRoot>,
@@ -2599,13 +2599,13 @@ fn write_one_library(
     export_ids: &[Option<u32>],
     artwork_paths: &[(u32, String)],
     my_tags: &[SourceMyTag],
-    defaults: Option<&rbl_onelibrary::settings::StickSettings>,
+    defaults: Option<&rb_onelibrary::settings::StickSettings>,
     master_db_id: u32,
     before: &snapshot::Snapshot,
     existing_database: Option<&Path>,
 ) -> Result<()> {
-    use rbl_onelibrary::build::Builder;
-    use rbl_onelibrary::settings::StickSettings;
+    use rb_onelibrary::build::Builder;
+    use rb_onelibrary::settings::StickSettings;
 
     let path = db_dir.join("exportLibrary.db");
     // The database is rebuilt from scratch, but the settings the stick already
@@ -2694,11 +2694,11 @@ fn write_one_library(
 /// Interns each track's lookups, adds it, and tags it — the part of
 /// [`write_one_library`] with a body per track rather than per collection.
 fn add_tracks(
-    builder: &mut rbl_onelibrary::build::Builder,
+    builder: &mut rb_onelibrary::build::Builder,
     tracks: &[OneLibraryTrack],
     known_tags: &BTreeSet<u64>,
 ) -> Result<()> {
-    use rbl_onelibrary::build::{LookupTable, Track};
+    use rb_onelibrary::build::{LookupTable, Track};
     for track in tracks {
         let artist = builder.intern(LookupTable::Artist, &track.artist).map_err(|e| one_library_error(&e))?;
         let album = builder.intern(LookupTable::Album, &track.album).map_err(|e| one_library_error(&e))?;
@@ -2708,7 +2708,7 @@ fn add_tracks(
         builder
             .add_track(&Track {
                 metadata: track.metadata.clone(),
-                file_type: i64::from(rbl_pdb::rows::audio_file_type(&track.file_name)),
+                file_type: i64::from(rb_pdb::rows::audio_file_type(&track.file_name)),
                 year: i64::from(track.year), release_date: track.release_date.clone(),
                 bitrate: i64::from(track.bitrate), sample_rate: i64::from(track.sample_rate),
                 content_id: i64::from(track.export_id),
@@ -2747,7 +2747,7 @@ fn add_tracks(
     Ok(())
 }
 
-fn one_library_error(error: &rbl_onelibrary::Error) -> ExportError {
+fn one_library_error(error: &rb_onelibrary::Error) -> ExportError {
     ExportError::OneLibrary(error.to_string())
 }
 

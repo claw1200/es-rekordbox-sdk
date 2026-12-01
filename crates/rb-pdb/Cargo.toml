@@ -1,0 +1,15 @@
+[package]
+name = "rb-pdb"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "export.pdb: the DeviceSQL database rekordbox writes to a stick, read and built."
+
+[lints]
+workspace = true
+
+[dependencies]
+thiserror = { workspace = true }
+tracing = { workspace = true }

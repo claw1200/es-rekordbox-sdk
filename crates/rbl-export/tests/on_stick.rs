@@ -186,7 +186,7 @@ fn on_the_player(root: &Path, sql: &str) {
     let conn = rusqlite::Connection::open(rbl_export::export_root(root).join("rekordbox/exportLibrary.db")).unwrap();
     conn.pragma_update(None, "cipher", "sqlcipher").unwrap();
     conn.pragma_update(None, "legacy", 4).unwrap();
-    conn.pragma_update(None, "key", rbl_onelibrary::key::passphrase().unwrap()).unwrap();
+    conn.pragma_update(None, "key", rb_onelibrary::key::passphrase().unwrap()).unwrap();
     conn.execute_batch(sql).unwrap();
 }
 
