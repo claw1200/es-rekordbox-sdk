@@ -189,7 +189,7 @@ fn cancellation_during_copy_keeps_the_previous_generation() {
 fn a_reused_mount_path_is_rejected_before_any_export_writes() {
     let directory = tempfile::tempdir().unwrap();
     let usb = directory.path().join("usb"); std::fs::create_dir(&usb).unwrap();
-    let identity = rbl_core::durable::VolumeIdentity::capture(&usb).unwrap();
+    let identity = rb_storage::durable::VolumeIdentity::capture(&usb).unwrap();
     std::fs::rename(&usb, directory.path().join("original")).unwrap();
     std::fs::create_dir(&usb).unwrap();
     let source = tempfile::tempdir().unwrap(); let tracks = vec![track(source.path(), 1)];

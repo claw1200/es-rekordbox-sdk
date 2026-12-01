@@ -3,7 +3,7 @@
 //! Sections carry their own framing, so re-emitting a parsed file reproduces it byte for byte. `PVDI`
 //! (vocals) and other tags nothing here authors are copied through rather than invented or dropped.
 
-use rbl_core::FourCc;
+use rb_model::FourCc;
 
 use crate::{Anlz, AnlzError, Beat, Section, SECTION_FRAME};
 

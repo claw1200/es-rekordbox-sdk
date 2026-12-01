@@ -283,7 +283,7 @@ fn analysis_files_land_where_the_database_says_they_do() {
     // And it must still be a valid analysis file.
     let analysis = rb_anlz::parse(&std::fs::read(&on_disk).unwrap()).unwrap();
     assert!(analysis.section(b"PVBR").is_some(), "an export repairs pre-RBX-18 DAT files");
-    assert_eq!(analysis.sections.iter().filter(|section| section.tag == rbl_core::FourCc::new(b"PPTH")).count(), 1);
+    assert_eq!(analysis.sections.iter().filter(|section| section.tag == rb_model::FourCc::new(b"PPTH")).count(), 1);
 }
 
 #[test]
@@ -773,7 +773,7 @@ fn exports_cues_metadata_and_all_companions_and_repairs_a_missing_ext() {
     let dest = common::stick();
     let mut t = track(src.path(), 1, "Complete", "Artist");
     t.id = 11;
-    t.metadata = rbl_core::ExportMetadata {
+    t.metadata = rb_model::ExportMetadata {
         track_number: 7, disc_number: 2, bit_depth: 24, play_count: 42,
         analysed: 105, hot_cue_auto_load: true, ..Default::default()
     };
@@ -784,9 +784,9 @@ fn exports_cues_metadata_and_all_companions_and_repairs_a_missing_ext() {
     ]);
     let dat = rb_anlz::AnlzBuilder::new().path("?/library.mp3")
         .beat_grid(&[rb_anlz::Beat {beat_number:1,tempo_x100:12800,time_ms:0}])
-        .raw(rbl_core::FourCc::new(b"PWAV"), vec![0;8], vec![1,2,3]).finish();
+        .raw(rb_model::FourCc::new(b"PWAV"), vec![0;8], vec![1,2,3]).finish();
     let ext = rb_anlz::AnlzBuilder::new().path("?/library.mp3")
-        .raw(rbl_core::FourCc::new(b"PWV3"), vec![0;12], vec![4,5,6]).finish();
+        .raw(rb_model::FourCc::new(b"PWV3"), vec![0;12], vec![4,5,6]).finish();
     t.analysis = vec![("DAT".into(),dat),("EXT".into(),ext),("2EX".into(),rb_anlz::AnlzBuilder::new().path("?/library.mp3").finish())];
     export(dest.path(), &[t.clone()], &[]).unwrap();
     let check = verify(dest.path()).unwrap();

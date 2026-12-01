@@ -200,7 +200,7 @@ fn missing(format: Format) -> ExportError {
 pub fn read(root: &Path, format: Format) -> Result<Library> {
     loop {
         crate::recover(root)?;
-        let lease = rbl_core::durable::read_lease(root)?;
+        let lease = rb_storage::durable::read_lease(root)?;
         if crate::recovery_pending(root) { drop(lease); continue; }
         return read_unlocked(root, format);
     }
@@ -590,7 +590,7 @@ pub fn apply(root: &Path, format: Format, edit: &Edit) -> Result<Applied> {
         return Err(missing(format));
     }
     // Held to the end: no export or other edit of ours starts meanwhile.
-    let publication = rbl_core::durable::Publication::new(root, PUBLICATION)?;
+    let publication = rb_storage::durable::Publication::new(root, PUBLICATION)?;
     let stamp = (file_stamp(&path)?, file_stamp(&dir.join(format!("{}-wal", format.file_name())))?);
     let current = read_unlocked(root, format)?;
     let tracks: BTreeSet<u32> = current.tracks.iter().map(|t| t.id).collect();
@@ -600,13 +600,13 @@ pub fn apply(root: &Path, format: Format, edit: &Edit) -> Result<Applied> {
     }
     let relative = dir.strip_prefix(root).map_err(std::io::Error::other)?.to_path_buf();
     let staged_dir = publication.stage().join(&relative);
-    rbl_core::durable::create_dir_all(&staged_dir)?;
+    rb_storage::durable::create_dir_all(&staged_dir)?;
     let file = relative.join(format.file_name());
     let files = match format {
         Format::DeviceLibrary => {
             let bytes = std::fs::read(&path)?;
             let next = rewrite_pdb(&bytes, &current.nodes, &after)?;
-            rbl_core::durable::write(&staged_dir.join(format.file_name()), &next)?;
+            rb_storage::durable::write(&staged_dir.join(format.file_name()), &next)?;
             vec![file]
         }
         Format::OneLibrary => {

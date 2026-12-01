@@ -8,5 +8,3 @@ publish.workspace = true
 [lints]
 workspace = true
 
-[dependencies]
-rbl-core = { path = "../rbl-core" }

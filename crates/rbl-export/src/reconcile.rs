@@ -758,7 +758,7 @@ fn sources_from_one(root: &Path, dir: &Path, out: &mut BTreeMap<u32, SourceTrack
             Ok((
                 r.get::<_, u32>(0)?,
                 SourceTrack {
-                    metadata: rbl_core::ExportMetadata {
+                    metadata: rb_model::ExportMetadata {
                         track_number: r.get(19)?, disc_number: r.get(20)?, bit_depth: r.get(21)?,
                         play_count: r.get(22)?, analysed: r.get(23)?, hot_cue_auto_load: r.get(24)?,
                         date_created: r.get(25)?, isrc: r.get(26)?,
@@ -825,7 +825,7 @@ fn sources_from_legacy(root: &Path, dir: &Path, out: &mut BTreeMap<u32, SourceTr
         .unwrap_or_default()
     {
         out.entry(t.id).or_insert(SourceTrack {
-            metadata: rbl_core::ExportMetadata { track_number: t.track_number, play_count: u32::from(t.play_count), bit_depth: t.sample_depth, disc_number: t.disc_number, hot_cue_auto_load: t.hot_cue_auto_load, ..Default::default() },
+            metadata: rb_model::ExportMetadata { track_number: t.track_number, play_count: u32::from(t.play_count), bit_depth: t.sample_depth, disc_number: t.disc_number, hot_cue_auto_load: t.hot_cue_auto_load, ..Default::default() },
             title: t.title,
             artist: artists.get(&t.artist_id).cloned().unwrap_or_default(),
             album: albums.get(&t.album_id).cloned().unwrap_or_default(),

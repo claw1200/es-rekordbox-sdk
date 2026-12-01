@@ -43,10 +43,9 @@ inside the recoverable publication; readers still accept versions 1 and 2.
 
 ## SDK Extraction
 
-`rb-model` owns pure primitives and source records. `rb-storage` owns the unchanged
-durable-publication implementation formerly in `rbl-core`. Existing format and
-engine callers use compatibility re-exports from `rbl-core`. The source audit
-verifies the moved durability file against its original upstream path.
+`rb-model` owns pure primitives and source records, `rb-storage` durable publication,
+and `rb-audio` where rekordbox's timeline starts in an MP3. All three began in rbxport's
+`rbl-core`, which is gone; its timestamps moved to the export engine, its only user.
 
 The local database, device and analysis-file implementations now live in
 `rb-library`, `rb-device` and `rb-anlz`; the former `es-db`, `es-device` and

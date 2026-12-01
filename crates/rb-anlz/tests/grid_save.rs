@@ -3,7 +3,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 use rb_anlz::write::AnlzBuilder;
 use rb_anlz::{parse, Beat};
-use rbl_core::FourCc;
+use rb_model::FourCc;
 fn fixture() -> (rb_anlz::Anlz, Vec<Beat>) {
     let beats = vec![
         Beat { beat_number: 1, tempo_x100: 12000, time_ms: 0 },

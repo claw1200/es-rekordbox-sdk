@@ -3,7 +3,7 @@
 #![allow(clippy::pedantic, clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use rb_anlz::{parse, Anlz, AnlzBuilder, AnlzError, Beat, Section};
-use rbl_core::FourCc;
+use rb_model::FourCc;
 
 /// Builds a PMAI file from (tag, tag-header, payload) triples.
 ///

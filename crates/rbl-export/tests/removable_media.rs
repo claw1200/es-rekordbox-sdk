@@ -373,11 +373,11 @@ fn published_invalid_databases_roll_back_on_every_stick_format() {
 
         // Publish a generation whose databases are garbage, retaining the old one.
         {
-            let publication = rbl_core::durable::Publication::new(&root, ".exportstudio-publication").unwrap();
+            let publication = rb_storage::durable::Publication::new(&root, ".exportstudio-publication").unwrap();
             for path in &databases {
                 let staged = publication.stage().join(path);
-                rbl_core::durable::create_dir_all(staged.parent().unwrap()).unwrap();
-                rbl_core::durable::write(&staged, b"invalid generation").unwrap();
+                rb_storage::durable::create_dir_all(staged.parent().unwrap()).unwrap();
+                rb_storage::durable::write(&staged, b"invalid generation").unwrap();
             }
             publication.commit_retained(&databases).unwrap();
         }

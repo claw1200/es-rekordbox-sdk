@@ -115,7 +115,7 @@ impl PreparationCache {
         temp.persist(&path).map_err(|e| e.error)?;
         let output = incremental::revision_fresh(&path)?.ok_or_else(|| std::io::Error::other("Prepared source disappeared"))?;
         let receipt = Receipt { source: source_revision, output, size, digest: format!("fnv1a:{hash:016x}") };
-        rbl_core::durable::write(&receipt_path, &serde_json::to_vec(&receipt).map_err(std::io::Error::other)?)?;
+        rb_storage::durable::write(&receipt_path, &serde_json::to_vec(&receipt).map_err(std::io::Error::other)?)?;
         Ok(path)
     }
     pub fn new(root: PathBuf) -> Self {
@@ -191,7 +191,7 @@ impl PreparationCache {
         if std::fs::create_dir_all(&self.root).is_ok() {
             self.dirty.store(true, std::sync::atomic::Ordering::Relaxed);
             let receipt = ProbeReceipt { checksum: incremental::digest(&(&revision, &value))?, source: revision, properties: value.clone() };
-            if let Ok(bytes) = serde_json::to_vec(&receipt) { let _ = rbl_core::durable::write(&path, &bytes); }
+            if let Ok(bytes) = serde_json::to_vec(&receipt) { let _ = rb_storage::durable::write(&path, &bytes); }
         }
         Ok(value)
     }
@@ -238,7 +238,7 @@ impl PreparationCache {
         std::fs::rename(&prepared, &path)?;
         let output = incremental::revision_fresh(&path)?.ok_or_else(|| std::io::Error::other("Converted audio disappeared"))?;
         let receipt = Receipt { source: source_revision, output, size, digest };
-        rbl_core::durable::write(&receipt_path, &serde_json::to_vec(&receipt).map_err(std::io::Error::other)?)?;
+        rb_storage::durable::write(&receipt_path, &serde_json::to_vec(&receipt).map_err(std::io::Error::other)?)?;
         Ok((path, size, false))
     }
 

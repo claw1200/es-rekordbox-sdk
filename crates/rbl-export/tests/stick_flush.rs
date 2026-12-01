@@ -1,4 +1,4 @@
-//! Every file flush an export makes goes through `rbl_core::durable::flush`.
+//! Every file flush an export makes goes through `rb_storage::durable::flush`.
 //!
 //! On macOS `File::sync_all` is `fcntl(F_FULLFSYNC)` with no fallback, and
 //! exFAT does not implement it [OBS `man 2 fcntl`, macOS 26.6.2]: a
@@ -11,7 +11,7 @@
 use std::path::Path;
 
 /// Crates whose code writes files into an export's staging area on the stick.
-const CRATES: &[&str] = &["rbl-export", "rbl-onelibrary", "rbl-audio", "rbl-pdb", "rb-anlz", "rbl-core"];
+const CRATES: &[&str] = &["rbl-export", "rbl-onelibrary", "rbl-audio", "rbl-pdb", "rb-anlz"];
 
 fn rust_files(dir: &Path, out: &mut Vec<std::path::PathBuf>) {
     for entry in std::fs::read_dir(dir).unwrap() {
@@ -43,7 +43,7 @@ fn export_code_flushes_files_only_through_durable_flush() {
     }
     assert!(
         offenders.is_empty(),
-        "flush with rbl_core::durable::flush, which falls back to fsync where F_FULLFSYNC is unsupported:\n{}",
+        "flush with rb_storage::durable::flush, which falls back to fsync where F_FULLFSYNC is unsupported:\n{}",
         offenders.join("\n")
     );
 }

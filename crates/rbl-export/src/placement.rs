@@ -71,14 +71,14 @@ impl Placement {
         for relative in &self.in_place {
             let path = under(&self.destination, relative);
             match std::fs::OpenOptions::new().write(true).open(&path) {
-                Ok(file) => rbl_core::durable::flush(&file)?,
+                Ok(file) => rb_storage::durable::flush(&file)?,
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
                 Err(e) => return Err(e),
             }
             folders.extend(path.ancestors().skip(1).take_while(|folder| *folder != self.destination).map(Path::to_path_buf));
         }
-        for folder in folders.iter().rev() { rbl_core::durable::sync_dir(folder)?; }
-        if !folders.is_empty() { rbl_core::durable::sync_dir(&self.destination)?; }
+        for folder in folders.iter().rev() { rb_storage::durable::sync_dir(folder)?; }
+        if !folders.is_empty() { rb_storage::durable::sync_dir(&self.destination)?; }
         Ok(())
     }
 

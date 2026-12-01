@@ -87,7 +87,9 @@ impl Header {
         };
         let samples = if version == 3 { 1152 } else { 576 };
         let padding = usize::from((c >> 1) & 1);
-        let length = usize::try_from(u64::from(samples / 8) * u64::from(bitrate) * 1000 / u64::from(sample_rate)).ok()? + padding;
+        let length = usize::try_from(u64::from(samples / 8) * u64::from(bitrate) * 1000 / u64::from(sample_rate))
+            .ok()?
+            + padding;
         Some(Self { version, layer, sample_rate_index, sample_rate, channel_mode: d >> 6, length, samples })
     }
 
@@ -190,7 +192,8 @@ fn chunk(head: &[u8], id: [u8; 4], big_endian: bool) -> Option<&[u8]> {
     let mut at = 12;
     while let Some(header) = head.get(at..at + 8) {
         let size = <[u8; 4]>::try_from(&header[4..]).ok()?;
-        let size = usize::try_from(if big_endian { u32::from_be_bytes(size) } else { u32::from_le_bytes(size) }).ok()?;
+        let size =
+            usize::try_from(if big_endian { u32::from_be_bytes(size) } else { u32::from_le_bytes(size) }).ok()?;
         let body = at + 8;
         if header[..4] == id {
             return head.get(body..(body + size).min(head.len()));
@@ -216,9 +219,9 @@ fn is_delay_free(head: &[u8]) -> bool {
     if head.starts_with(b"FORM") {
         return match kind {
             Some(b"AIFF") => true,
-            Some(b"AIFC") => chunk(head, *b"COMM", true)
-                .and_then(|comm| comm.get(18..22))
-                .is_some_and(|code| matches!(code, b"NONE" | b"sowt" | b"twos" | b"in24" | b"in32" | b"fl32" | b"FL32" | b"fl64" | b"FL64")),
+            Some(b"AIFC") => chunk(head, *b"COMM", true).and_then(|comm| comm.get(18..22)).is_some_and(|code| {
+                matches!(code, b"NONE" | b"sowt" | b"twos" | b"in24" | b"in32" | b"fl32" | b"FL32" | b"fl64" | b"FL64")
+            }),
             _ => false,
         };
     }
@@ -277,10 +280,10 @@ fn first_frames(bytes: &[u8]) -> Vec<(usize, Header)> {
     let mut frames = Vec::with_capacity(FRAMES_LOOKED_AT);
     let Some(start) = (0..bytes.len()).find(|&at| {
         let Some(header) = bytes.get(at..).and_then(Header::parse) else { return false };
-        bytes
-            .get(at + header.length..)
-            .and_then(Header::parse)
-            .is_some_and(|next| (next.version, next.layer, next.sample_rate_index) == (header.version, header.layer, header.sample_rate_index))
+        bytes.get(at + header.length..).and_then(Header::parse).is_some_and(|next| {
+            (next.version, next.layer, next.sample_rate_index)
+                == (header.version, header.layer, header.sample_rate_index)
+        })
     }) else {
         return frames;
     };
@@ -384,11 +387,25 @@ mod tests {
     }
 
     fn lame(delay: u32, padding: u32) -> std::io::Cursor<Vec<u8>> {
-        file(&[tagged(JOINT, b"LAME3.100", delay, padding), audio(JOINT), audio(JOINT), audio(JOINT), audio(JOINT), audio(JOINT)])
+        file(&[
+            tagged(JOINT, b"LAME3.100", delay, padding),
+            audio(JOINT),
+            audio(JOINT),
+            audio(JOINT),
+            audio(JOINT),
+            audio(JOINT),
+        ])
     }
 
     fn lavc() -> std::io::Cursor<Vec<u8>> {
-        file(&[tagged(STEREO, b"Lavc61.22", 576, 900), audio(JOINT), audio(JOINT), audio(JOINT), audio(JOINT), audio(JOINT)])
+        file(&[
+            tagged(STEREO, b"Lavc61.22", 576, 900),
+            audio(JOINT),
+            audio(JOINT),
+            audio(JOINT),
+            audio(JOINT),
+            audio(JOINT),
+        ])
     }
 
     #[test]
@@ -401,8 +418,14 @@ mod tests {
 
     #[test]
     fn a_file_that_does_not_state_its_delay_has_no_content_start() {
-        assert_eq!(content_start_seconds(&mut file(&[audio(JOINT), audio(JOINT), audio(JOINT), audio(JOINT), audio(JOINT)])), None);
-        assert_eq!(content_start_seconds(&mut file(&[info(JOINT), audio(JOINT), audio(JOINT), audio(JOINT), audio(JOINT)])), None);
+        assert_eq!(
+            content_start_seconds(&mut file(&[audio(JOINT), audio(JOINT), audio(JOINT), audio(JOINT), audio(JOINT)])),
+            None
+        );
+        assert_eq!(
+            content_start_seconds(&mut file(&[info(JOINT), audio(JOINT), audio(JOINT), audio(JOINT), audio(JOINT)])),
+            None
+        );
         assert_eq!(content_start_seconds(&mut lame(0, 0)), None);
         assert_eq!(content_start_seconds(&mut std::io::Cursor::new(b"OggS\0\x02 and then some".to_vec())), None);
         assert_eq!(content_start_seconds(&mut std::io::Cursor::new(Vec::new())), None);
@@ -415,7 +438,7 @@ mod tests {
         file
     }
 
-    fn aifc(compression: &[u8; 4]) -> Vec<u8> {
+    fn aifc(compression: [u8; 4]) -> Vec<u8> {
         let mut file = b"FORM\0\0\0\x30AIFCCOMM\0\0\0\x16".to_vec();
         file.extend([0; 18]);
         file.extend(compression);
@@ -430,14 +453,22 @@ mod tests {
             file.extend(3u16.to_le_bytes());
             file
         };
-        for head in [wav(1), wav(3), float_extensible, b"FORM\0\0\0\x26AIFFCOMM".to_vec(), aifc(b"NONE"), aifc(b"sowt"), b"fLaC\0\0\0\x22\0\0\0\0".to_vec()] {
+        for head in [
+            wav(1),
+            wav(3),
+            float_extensible,
+            b"FORM\0\0\0\x26AIFFCOMM".to_vec(),
+            aifc(*b"NONE"),
+            aifc(*b"sowt"),
+            b"fLaC\0\0\0\x22\0\0\0\0".to_vec(),
+        ] {
             assert_eq!(content_start_seconds(&mut std::io::Cursor::new(head)), Some(0.0));
         }
     }
 
     #[test]
     fn compressed_audio_in_a_pcm_container_has_no_known_delay() {
-        for head in [wav(0x55), wav(2), aifc(b"ima4"), aifc(b"ulaw"), b"RIFF\x24\0\0\0WAVE".to_vec()] {
+        for head in [wav(0x55), wav(2), aifc(*b"ima4"), aifc(*b"ulaw"), b"RIFF\x24\0\0\0WAVE".to_vec()] {
             assert_eq!(content_start_seconds(&mut std::io::Cursor::new(head)), None);
         }
     }

@@ -47,7 +47,7 @@ pub fn inspect_volume(
     let destination = destination.canonicalize().map_err(|error| {
         ExportError::Io(std::io::Error::new(error.kind(), format!("Volume is not mounted: {}", destination.display())))
     })?;
-    let _lease = rbl_core::durable::read_lease(&destination)?;
+    let _lease = rb_storage::durable::read_lease(&destination)?;
     let request = incremental::request(tracks, playlists, tags, options)?;
     if recovery_pending(&destination) {
         let token = incremental::digest(&(&destination, request, "recovery-required"))?;
@@ -144,7 +144,7 @@ pub(crate) fn inspect_state(
     let analysis = snapshot::analysis_stamp(destination, before)?;
     let token = incremental::digest(&(
         &canonical_destination,
-        &rbl_core::durable::root_fingerprint(&canonical_destination)?,
+        &rb_storage::durable::root_fingerprint(&canonical_destination)?,
         &request,
         REVIEW_PROTOCOL_VERSION,
         format!("{:?}", options.root),

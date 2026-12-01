@@ -9,7 +9,6 @@ publish.workspace = true
 
 [dependencies]
 rb-model = { path = "../rb-model" }
-rbl-core = { path = "../rbl-core" }
 rb-anlz = { path = "../rb-anlz" }
 rbl-export = { path = "../rbl-export" }
 thiserror.workspace = true
