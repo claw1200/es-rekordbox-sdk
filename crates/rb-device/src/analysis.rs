@@ -44,16 +44,15 @@ impl From<decode::Cue> for Cue {
 const ACTIVE_LOOP_KIND: u32 = 4;
 
 impl Device {
-    /// A track's cues. `exportLibrary.db` has its own cue table; `export.pdb` has none, so a stick
-    /// with only that keeps its cues in the track's analysis files.
+    /// A track's cues. `export.pdb` has no cue table, and rekordbox can leave `exportLibrary.db`'s
+    /// empty, so a track without database cues takes them from its analysis files, as players do.
     #[must_use]
     pub fn cues(&self, track: &Track, files: &AnalysisFiles) -> Vec<Cue> {
-        match self.kind {
-            LibraryKind::OneLibrary => track.cues.clone(),
-            LibraryKind::DeviceLibrary => {
-                decode::cues(files.dat.as_ref(), files.ext.as_ref()).into_iter().map(Cue::from).collect()
-            }
+        let has_database_cues = self.kind == LibraryKind::OneLibrary && !track.cues.is_empty();
+        if has_database_cues {
+            return track.cues.clone();
         }
+        decode::cues(files.dat.as_ref(), files.ext.as_ref()).into_iter().map(Cue::from).collect()
     }
 }
 
@@ -121,6 +120,16 @@ mod tests {
         let track = Track { cues: vec![database_cue.clone()], ..track() };
         let stick = device(LibraryKind::OneLibrary, track.clone());
         assert_eq!(stick.cues(&track, &AnalysisFiles::read(volume.path(), &track)), [database_cue]);
+    }
+
+    #[test]
+    fn a_onelibrary_track_with_an_empty_cue_table_takes_its_cues_from_its_analysis_files() {
+        let volume = tempfile::tempdir().unwrap();
+        analysis_file(volume.path(), "EXT", true);
+        let track = track();
+        let stick = device(LibraryKind::OneLibrary, track.clone());
+        let found = stick.cues(&track, &AnalysisFiles::read(volume.path(), &track));
+        assert_eq!(found.iter().map(|cue| (cue.kind, cue.start_ms)).collect::<Vec<_>>(), [(1, 25), (0, 494)]);
     }
 
     #[test]
