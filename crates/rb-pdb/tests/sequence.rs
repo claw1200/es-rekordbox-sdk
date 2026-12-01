@@ -8,8 +8,8 @@
 //! [OBS rig exports: 21 over 20 in export.pdb, 6 over 5 in exportExt.pdb].
 #![allow(clippy::pedantic, clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use rbl_pdb::build::{device_sql_string, replace_single_page_table, replace_table, FileBuilder};
-use rbl_pdb::rows::{playlist_entry_row, playlist_row};
+use rb_pdb::build::{device_sql_string, replace_single_page_table, replace_table, FileBuilder};
+use rb_pdb::rows::{playlist_entry_row, playlist_row};
 
 const PAGE: usize = 4096;
 

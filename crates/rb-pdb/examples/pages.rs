@@ -2,7 +2,7 @@
 //! bytes of every row, to compare a file rekordbox wrote with one we wrote.
 //! READ-ONLY.
 //!
-//! `cargo run -p rbl-pdb --example pages -- <export.pdb> [table-type ...]`
+//! `cargo run -p rb-pdb --example pages -- <export.pdb> [table-type ...]`
 #![allow(clippy::pedantic, clippy::print_stdout, clippy::unwrap_used, clippy::expect_used)]
 
 fn u2(b: &[u8], at: usize) -> u16 {

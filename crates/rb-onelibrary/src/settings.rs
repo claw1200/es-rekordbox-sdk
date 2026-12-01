@@ -30,7 +30,7 @@
 //!   [OBS rekordbox 7.2.14, 2026-10-08]. It was 0 while the menu showed
 //!   "Default Color" and 8 for Purple. It stayed 8 while "Background
 //!   Color : Device Library" was changed twice; that menu is a byte of
-//!   `export.pdb`'s `property` row (`rbl_pdb::rows::PdbProperty`). Both
+//!   `export.pdb`'s `property` row (`rb_pdb::rows::PdbProperty`). Both
 //!   menus use the track-colour order: 0 Default, 1 Pink, 2 Red, 3 Orange,
 //!   4 Yellow, 5 Green, 6 Aqua, 7 Blue, 8 Purple. Purple (8), Yellow (4)
 //!   and Blue (7) were observed; the other values are `[ASSUME]` from that

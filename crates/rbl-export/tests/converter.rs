@@ -84,8 +84,8 @@ fn converts_what_it_wants_and_a_second_sync_reuses_it() {
     assert_eq!(*fake.shifted.lock().unwrap(), [("DAT".to_owned(), OFFSET_MS)]);
 
     let pdb_bytes = std::fs::read(dest.path().join("PIONEER/rekordbox/export.pdb")).unwrap();
-    let pdb = rbl_pdb::Pdb::parse(&pdb_bytes).unwrap();
-    let rows = pdb.track_rows(pdb.table(rbl_pdb::PageType::Tracks).unwrap());
+    let pdb = rb_pdb::Pdb::parse(&pdb_bytes).unwrap();
+    let rows = pdb.track_rows(pdb.table(rb_pdb::PageType::Tracks).unwrap());
     let row = rows.iter().find(|r| r.file_path == converted.audio).unwrap();
     assert_eq!((row.bitrate, row.sample_rate), (320, 44_100));
     assert!(rbl_export::verify(dest.path()).unwrap().is_ok());
@@ -137,8 +137,8 @@ fn a_converter_and_compatibility_together_are_refused() {
 
 fn row_size(dest: &Path, audio: &str) -> u32 {
     let bytes = std::fs::read(dest.join("PIONEER/rekordbox/export.pdb")).unwrap();
-    let pdb = rbl_pdb::Pdb::parse(&bytes).unwrap();
-    pdb.track_rows(pdb.table(rbl_pdb::PageType::Tracks).unwrap()).iter().find(|r| r.file_path == audio).unwrap().file_size
+    let pdb = rb_pdb::Pdb::parse(&bytes).unwrap();
+    pdb.track_rows(pdb.table(rb_pdb::PageType::Tracks).unwrap()).iter().find(|r| r.file_path == audio).unwrap().file_size
 }
 
 #[test]

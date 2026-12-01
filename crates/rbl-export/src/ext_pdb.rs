@@ -95,7 +95,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use rbl_pdb::build::{long_utf16le, short_ascii, FileBuilder, PageStyle};
+use rb_pdb::build::{long_utf16le, short_ascii, FileBuilder, PageStyle};
 
 use crate::SourceMyTag;
 
@@ -123,7 +123,7 @@ pub fn build(my_tags: &[SourceMyTag], tagged: &[(u32, &[u64])], master_db_id: u3
     file.add_table(0, &empty);
     file.add_table(1, &empty);
     file.add_table(2, &empty);
-    file.add_table_numbered(3, &tag_rows(my_tags), |row, index| rbl_pdb::rows::set_index_shift(row, index));
+    file.add_table_numbered(3, &tag_rows(my_tags), |row, index| rb_pdb::rows::set_index_shift(row, index));
     file.add_table_styled(4, &song_tag_rows(my_tags, tagged), |_, _| {}, PageStyle::LastRowIndex);
     file.add_table(5, &empty);
     file.add_table(6, &empty);
@@ -297,17 +297,17 @@ mod tests {
             tag(102, 1, "c", 0, 11),
         ];
         let bytes = build(&tags, &[], 7);
-        let pdb = rbl_pdb::Pdb::parse(&bytes).expect("parses");
+        let pdb = rb_pdb::Pdb::parse(&bytes).expect("parses");
         let census = pdb.census();
         assert_eq!(census.len(), 9);
         // Type 3 and type 7 by number; the names are `export.pdb`'s.
-        let rows = pdb.rows(pdb.table(rbl_pdb::PageType::Albums).expect("type 3"));
+        let rows = pdb.rows(pdb.table(rb_pdb::PageType::Albums).expect("type 3"));
         assert_eq!(rows.len(), 5);
         let ids: Vec<u32> = rows.iter().map(|&r| pdb.u4_at(r, 0x14)).collect();
         assert_eq!(ids, vec![5, 101, 100, 11, 102]);
         let indexes: Vec<u16> = rows.iter().map(|&r| pdb.u2_at(r, 2)).collect();
         assert_eq!(indexes, vec![0, 32, 64, 96, 128]);
-        let master = pdb.rows(pdb.table(rbl_pdb::PageType::PlaylistTree).expect("type 7"));
+        let master = pdb.rows(pdb.table(rb_pdb::PageType::PlaylistTree).expect("type 7"));
         assert_eq!(master.len(), 1);
         assert_eq!(pdb.u4_at(master[0], 0x18), 7);
     }
@@ -342,8 +342,8 @@ mod tests {
         let none: Vec<u64> = Vec::new();
         let tagged: Vec<(u32, &[u64])> = vec![(9, &second), (7, &first), (10, &none)];
         let bytes = build(&tags, &tagged, 3);
-        let pdb = rbl_pdb::Pdb::parse(&bytes).expect("parses");
-        let rows = pdb.rows(pdb.table(rbl_pdb::PageType::Labels).expect("type 4"));
+        let pdb = rb_pdb::Pdb::parse(&bytes).expect("parses");
+        let rows = pdb.rows(pdb.table(rb_pdb::PageType::Labels).expect("type 4"));
         let pairs: Vec<(u32, u32)> = rows.iter().map(|&r| (pdb.u4_at(r, 0x04), pdb.u4_at(r, 0x08))).collect();
         // Track 7 before 9; Peak, Warm-up, Dark; 99 is not a tag; no repeats.
         assert_eq!(pairs, vec![(7, 11), (7, 12), (7, 21), (9, 12)]);
@@ -362,8 +362,8 @@ mod tests {
         let all: Vec<u64> = (100..111).collect();
         let tagged: Vec<(u32, &[u64])> = (1..=52).map(|id| (id, all.as_slice())).collect();
         let bytes = build(&tags, &tagged, 3);
-        let pdb = rbl_pdb::Pdb::parse(&bytes).expect("parses");
-        let rows = pdb.rows(pdb.table(rbl_pdb::PageType::Labels).expect("type 4"));
+        let pdb = rb_pdb::Pdb::parse(&bytes).expect("parses");
+        let rows = pdb.rows(pdb.table(rb_pdb::PageType::Labels).expect("type 4"));
         assert_eq!(rows.len(), 572, "the reader takes every row of each full page");
         let mut pages: Vec<usize> = rows.iter().map(|r| r.page_offset).collect();
         pages.dedup();
@@ -391,18 +391,18 @@ mod tests {
         let without = build(&tags, &[], 9);
         // Each data page's rows and row index: everything but the page's
         // own number, link and sequence, which move with the new table.
-        let pages_of = |bytes: &[u8], kind: rbl_pdb::PageType| -> Vec<Vec<u8>> {
-            let pdb = rbl_pdb::Pdb::parse(bytes).expect("parses");
+        let pages_of = |bytes: &[u8], kind: rb_pdb::PageType| -> Vec<Vec<u8>> {
+            let pdb = rb_pdb::Pdb::parse(bytes).expect("parses");
             let mut pages: Vec<usize> = pdb.rows(pdb.table(kind).expect("table")).iter().map(|r| r.page_offset).collect();
             pages.dedup();
             pages.iter().map(|&at| bytes[at + 0x18..at + 4096].to_vec()).collect()
         };
-        for kind in [rbl_pdb::PageType::Albums, rbl_pdb::PageType::PlaylistTree] {
+        for kind in [rb_pdb::PageType::Albums, rb_pdb::PageType::PlaylistTree] {
             let before = pages_of(&without, kind);
             assert_eq!(before.len(), 1, "one page of {kind:?}");
             assert_eq!(pages_of(&with, kind), before, "{kind:?}");
         }
-        let pdb = rbl_pdb::Pdb::parse(&without).expect("parses");
-        assert!(pdb.rows(pdb.table(rbl_pdb::PageType::Labels).expect("type 4")).is_empty());
+        let pdb = rb_pdb::Pdb::parse(&without).expect("parses");
+        assert!(pdb.rows(pdb.table(rb_pdb::PageType::Labels).expect("type 4")).is_empty());
     }
 }

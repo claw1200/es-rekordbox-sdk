@@ -1,8 +1,8 @@
 //! How many rows a data page holds, as rekordbox and rbxport each write it.
 #![allow(clippy::pedantic, clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use rbl_pdb::build::FileBuilder;
-use rbl_pdb::{PageType, Pdb};
+use rb_pdb::build::FileBuilder;
+use rb_pdb::{PageType, Pdb};
 
 const PAGE: usize = 4096;
 const ENTRIES: u32 = 600;
@@ -86,7 +86,7 @@ fn full_pages_are_headed_as_rekordbox_heads_them() {
         }
     }
     // The bytes the rekordbox stick holds on a page of 284 rows.
-    let mut page = rbl_pdb::build::PageBuilder::new(PAGE, 1, 8, 0);
+    let mut page = rb_pdb::build::PageBuilder::new(PAGE, 1, 8, 0);
     for index in 0..284 {
         page.push_row(&entry_row(index));
     }
@@ -137,7 +137,7 @@ fn rekordboxs_dirty_row_walk_stays_on_every_page() {
     let mut file = FileBuilder::new(PAGE);
     file.add_table(7, &short);
     file.add_table(8, &rows);
-    file.add_table_styled(4, &rows, |_, _| {}, rbl_pdb::build::PageStyle::LastRowIndex);
+    file.add_table_styled(4, &rows, |_, _| {}, rb_pdb::build::PageStyle::LastRowIndex);
     let bytes = file.finish();
     let pages = data_pages(&bytes);
     assert!(pages.len() >= 5);

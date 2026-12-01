@@ -1,8 +1,8 @@
 //! Round-trips: what the builder writes, the reader must read back exactly.
 #![allow(clippy::pedantic, clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use rbl_pdb::build::{device_sql_string, long_utf16le, short_ascii, FileBuilder, PageBuilder, PageStyle};
-use rbl_pdb::{PageType, Pdb};
+use rb_pdb::build::{device_sql_string, long_utf16le, short_ascii, FileBuilder, PageBuilder, PageStyle};
+use rb_pdb::{PageType, Pdb};
 
 const PAGE: usize = 4096;
 
@@ -165,7 +165,7 @@ fn a_self_referential_page_chain_terminates() {
 
 // ---- writing every table type ----
 
-use rbl_pdb::rows::{
+use rb_pdb::rows::{
     album_row, artist_row, color_row, key_row, playlist_entry_row, playlist_row,
     simple_named_row, track_row, TrackInput,
 };
@@ -358,14 +358,14 @@ fn rekordbox_playlist_rows_read_and_write_the_same() {
         0x00, 0x00, 0x00, 0x00, 0x1b, b'N', b'P', b'3', b'-', b'T', b'E', b'S', b'T', b'-', b'M', b'P',
         b'3',
     ];
-    let ours = rbl_pdb::rows::playlist_row(1, 0, 0, false, "NP3-TEST-MP3");
+    let ours = rb_pdb::rows::playlist_row(1, 0, 0, false, "NP3-TEST-MP3");
     assert_eq!(ours, real, "the row a player reads must be rekordbox's");
 
-    let mut file = rbl_pdb::build::FileBuilder::new(4096);
+    let mut file = rb_pdb::build::FileBuilder::new(4096);
     file.add_table(7, &[real]);
     let bytes = file.finish();
-    let pdb = rbl_pdb::Pdb::parse(&bytes).expect("parses");
-    let table = pdb.table(rbl_pdb::PageType::PlaylistTree).expect("playlist table");
+    let pdb = rb_pdb::Pdb::parse(&bytes).expect("parses");
+    let table = pdb.table(rb_pdb::PageType::PlaylistTree).expect("playlist table");
     let nodes = pdb.playlist_nodes(table);
     assert_eq!(nodes.len(), 1);
     assert_eq!(nodes[0].id, 1);
@@ -382,20 +382,20 @@ fn rekordbox_album_and_colour_rows_read_and_write_the_same() {
         0x80, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00,
         0x00, 0x00, 0x00, 0x00, 0x03, 0x16, 0x13, b'F', b'r', b'e', b'a', b'k', b' ', b'E', b'P',
     ];
-    assert_eq!(rbl_pdb::rows::album_row(1, 0, "Freak EP"), album);
+    assert_eq!(rb_pdb::rows::album_row(1, 0, "Freak EP"), album);
     let pink: Vec<u8> = vec![0x00, 0x00, 0x00, 0x00, 0x01, 0x01, 0x00, 0x00, 0x0b, b'P', b'i', b'n', b'k'];
-    assert_eq!(rbl_pdb::rows::color_row(1, "Pink"), pink);
+    assert_eq!(rb_pdb::rows::color_row(1, "Pink"), pink);
 
-    let mut file = rbl_pdb::build::FileBuilder::new(4096);
+    let mut file = rb_pdb::build::FileBuilder::new(4096);
     file.add_table(3, &[album]);
     file.add_table(6, &[pink]);
     let bytes = file.finish();
-    let pdb = rbl_pdb::Pdb::parse(&bytes).expect("parses");
-    let albums = pdb.named_rows(pdb.table(rbl_pdb::PageType::Albums).expect("albums"));
+    let pdb = rb_pdb::Pdb::parse(&bytes).expect("parses");
+    let albums = pdb.named_rows(pdb.table(rb_pdb::PageType::Albums).expect("albums"));
     assert_eq!(albums.len(), 1);
     assert_eq!(albums[0].id, 1);
     assert_eq!(albums[0].name, "Freak EP");
-    let colours = pdb.named_rows(pdb.table(rbl_pdb::PageType::Colors).expect("colours"));
+    let colours = pdb.named_rows(pdb.table(rb_pdb::PageType::Colors).expect("colours"));
     assert_eq!((colours[0].id, colours[0].name.as_str()), (1, "Pink"));
 }
 
@@ -406,19 +406,19 @@ fn rekordbox_album_and_colour_rows_read_and_write_the_same() {
 fn a_long_ascii_string_reads_and_writes_as_rekordbox_does() {
     let path = "/Contents/NIIKO x SWAE, Honey & Badger/NIIKO X SWAE & Honey & Badger - Automatic/niiko x swae, honey & badger - automatic (ex.mp3";
     assert_eq!(path.len(), 129);
-    let encoded = rbl_pdb::build::device_sql_string(path);
+    let encoded = rb_pdb::build::device_sql_string(path);
     assert_eq!(&encoded[..4], &[0x40, 0x85, 0x00, 0x00]);
     assert_eq!(encoded.len(), 133);
 
-    let mut file = rbl_pdb::build::FileBuilder::new(4096);
-    let mut row = rbl_pdb::rows::simple_named_row(1, "x");
+    let mut file = rb_pdb::build::FileBuilder::new(4096);
+    let mut row = rb_pdb::rows::simple_named_row(1, "x");
     row.truncate(4);
     row.extend_from_slice(&encoded);
     row.extend_from_slice(b"ati"); // whatever follows must not be read as part of it
     file.add_table(1, &[row]);
     let bytes = file.finish();
-    let pdb = rbl_pdb::Pdb::parse(&bytes).expect("parses");
-    let rows = pdb.named_rows(pdb.table(rbl_pdb::PageType::Genres).expect("table"));
+    let pdb = rb_pdb::Pdb::parse(&bytes).expect("parses");
+    let rows = pdb.named_rows(pdb.table(rb_pdb::PageType::Genres).expect("table"));
     assert_eq!(rows[0].name, path);
 }
 

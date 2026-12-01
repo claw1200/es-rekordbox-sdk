@@ -4,8 +4,8 @@
 //! these check that what we write matches its shape and reads back intact.
 #![allow(clippy::pedantic, clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use rbl_onelibrary::build::{Builder, LookupTable, Track, DB_VERSION};
-use rbl_onelibrary::{key, ExportLibrary};
+use rb_onelibrary::build::{Builder, LookupTable, Track, DB_VERSION};
+use rb_onelibrary::{key, ExportLibrary};
 
 /// Every table a real export carries, whether or not it holds rows.
 const EXPECTED_TABLES: &[&str] = &[
@@ -213,7 +213,7 @@ fn an_export_is_never_written_over_an_existing_file() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("exportLibrary.db");
     std::fs::write(&path, b"someone else's export").unwrap();
-    assert!(matches!(Builder::create(&path), Err(rbl_onelibrary::Error::Exists(_))));
+    assert!(matches!(Builder::create(&path), Err(rb_onelibrary::Error::Exists(_))));
     // And the file it refused to touch is untouched.
     assert_eq!(std::fs::read(&path).unwrap(), b"someone else's export");
 }
@@ -258,7 +258,7 @@ fn text_that_would_break_naive_sql_round_trips() {
 
 #[test]
 fn the_stick_settings_read_back_as_the_reference_and_update_in_place() {
-    use rbl_onelibrary::settings::StickSettings;
+    use rb_onelibrary::settings::StickSettings;
 
     let (dir, path) = built();
     let mut settings = StickSettings::read(&path).expect("read");

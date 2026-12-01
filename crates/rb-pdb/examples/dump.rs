@@ -1,4 +1,4 @@
-//! Reads a real export.pdb. `cargo run -p rbl-pdb --example dump -- <path>`
+//! Reads a real export.pdb. `cargo run -p rb-pdb --example dump -- <path>`
 #![allow(clippy::pedantic, clippy::print_stdout, clippy::unwrap_used, clippy::expect_used)]
 
 fn main() {
@@ -7,7 +7,7 @@ fn main() {
         return;
     };
     let bytes = std::fs::read(&path).expect("read");
-    let pdb = match rbl_pdb::Pdb::parse(&bytes) {
+    let pdb = match rb_pdb::Pdb::parse(&bytes) {
         Ok(p) => p,
         Err(e) => { println!("parse failed: {e}"); return; }
     };
@@ -20,14 +20,14 @@ fn main() {
 
     for table in &pdb.tables {
         match table.page_type {
-            rbl_pdb::PageType::Artists | rbl_pdb::PageType::Genres | rbl_pdb::PageType::Keys => {
+            rb_pdb::PageType::Artists | rb_pdb::PageType::Genres | rb_pdb::PageType::Keys => {
                 let rows = pdb.named_rows(table);
                 println!("  {} sample:", table.page_type.name());
                 for r in rows.iter().take(5) {
                     println!("    id={} {:?}", r.id, r.name);
                 }
             }
-            rbl_pdb::PageType::Tracks => {
+            rb_pdb::PageType::Tracks => {
                 let rows = pdb.track_rows(table);
                 println!("  tracks sample ({} rows):", rows.len());
                 for t in rows.iter().take(8) {
@@ -45,17 +45,17 @@ fn main() {
                     println!("                     filename={:?}", t.filename);
                 }
             }
-            rbl_pdb::PageType::PlaylistTree => {
+            rb_pdb::PageType::PlaylistTree => {
                 for n in pdb.playlist_nodes(table).iter().take(10) {
                     println!("    playlist id={} parent={} folder={} {:?}", n.id, n.parent_id, n.is_folder, n.name);
                 }
             }
-            rbl_pdb::PageType::PlaylistEntries => {
+            rb_pdb::PageType::PlaylistEntries => {
                 for e in pdb.playlist_entries(table).iter().take(8) {
                     println!("    entry #{} track={} playlist={}", e.entry_index, e.track_id, e.playlist_id);
                 }
             }
-            rbl_pdb::PageType::Colors => {
+            rb_pdb::PageType::Colors => {
                 for c in pdb.named_rows(table).iter().take(9) {
                     println!("    color id={} {:?}", c.id, c.name);
                 }

@@ -224,8 +224,8 @@ fn unreadable(e: impl std::fmt::Display) -> ExportError {
 }
 
 fn read_pdb(bytes: &[u8]) -> Result<(Vec<Node>, Vec<Track>)> {
-    use rbl_pdb::PageType;
-    let pdb = rbl_pdb::Pdb::parse(bytes).map_err(unreadable)?;
+    use rb_pdb::PageType;
+    let pdb = rb_pdb::Pdb::parse(bytes).map_err(unreadable)?;
     let entries = pdb.table(PageType::PlaylistEntries).map(|t| pdb.playlist_entries(t)).unwrap_or_default();
     let mut members: BTreeMap<u32, Vec<(u32, u32)>> = BTreeMap::new();
     for entry in entries {
@@ -295,13 +295,13 @@ fn one_error(e: impl std::fmt::Display) -> ExportError {
 }
 
 fn read_one(path: &Path) -> Result<(Vec<Node>, Vec<Track>)> {
-    let db = rbl_onelibrary::ExportLibrary::open_read_only(path).map_err(one_error)?;
-    let (rows, mut contents) = rbl_onelibrary::playlists::read(db.connection()).map_err(one_error)?;
+    let db = rb_onelibrary::ExportLibrary::open_read_only(path).map_err(one_error)?;
+    let (rows, mut contents) = rb_onelibrary::playlists::read(db.connection()).map_err(one_error)?;
     let id = |v: i64| u32::try_from(v).unwrap_or(0);
     let nodes = rows
         .into_iter()
         .map(|row| {
-            let folder = row.attribute == rbl_onelibrary::playlists::FOLDER;
+            let folder = row.attribute == rb_onelibrary::playlists::FOLDER;
             let tracks = contents.remove(&row.id).unwrap_or_default();
             Node {
                 id: id(row.id),
@@ -619,7 +619,7 @@ pub fn apply(root: &Path, format: Format, edit: &Edit) -> Result<Applied> {
             if wal.is_file() {
                 std::fs::copy(&wal, staged_dir.join(format!("{}-wal", format.file_name())))?;
             }
-            rbl_onelibrary::playlists::apply(&staged, &one_change(&current.nodes, &after)).map_err(one_error)?;
+            rb_onelibrary::playlists::apply(&staged, &one_change(&current.nodes, &after)).map_err(one_error)?;
             // The rollback journal leaves nothing beside the file; a stale
             // `-wal` or `-shm` on the stick goes with the publication.
             for suffix in ["-wal", "-shm"] {
@@ -663,8 +663,8 @@ fn check_written(written: &[Node], planned: &[Node]) -> Result<()> {
 }
 
 /// The rows of `exportLibrary.db` an edit changes.
-fn one_change(before: &[Node], after: &[Node]) -> rbl_onelibrary::playlists::Change {
-    use rbl_onelibrary::playlists::{Change, PlaylistRow, FOLDER};
+fn one_change(before: &[Node], after: &[Node]) -> rb_onelibrary::playlists::Change {
+    use rb_onelibrary::playlists::{Change, PlaylistRow, FOLDER};
     let old: BTreeMap<u32, &Node> = before.iter().map(|n| (n.id, n)).collect();
     let new: BTreeMap<u32, &Node> = after.iter().map(|n| (n.id, n)).collect();
     let mut change = Change::default();
@@ -705,10 +705,10 @@ fn one_change(before: &[Node], after: &[Node]) -> rbl_onelibrary::playlists::Cha
 /// order it held them; a renamed or renumbered node keeps its first five
 /// words but the sort order; new nodes and a changed playlist's entries come
 /// last. Every other table's pages
-/// stay byte for byte (see [`rbl_pdb::build::replace_table`]).
+/// stay byte for byte (see [`rb_pdb::build::replace_table`]).
 fn rewrite_pdb(bytes: &[u8], before: &[Node], after: &[Node]) -> Result<Vec<u8>> {
-    use rbl_pdb::{rows, PageType};
-    let pdb = rbl_pdb::Pdb::parse(bytes).map_err(unreadable)?;
+    use rb_pdb::{rows, PageType};
+    let pdb = rb_pdb::Pdb::parse(bytes).map_err(unreadable)?;
     let old: BTreeMap<u32, &Node> = before.iter().map(|n| (n.id, n)).collect();
     let new: BTreeMap<u32, &Node> = after.iter().map(|n| (n.id, n)).collect();
     let cannot = || ExportError::Conflict("This device's library could not be changed in place. Nothing was changed.".to_owned());
@@ -733,14 +733,14 @@ fn rewrite_pdb(bytes: &[u8], before: &[Node], after: &[Node]) -> Result<Vec<u8>>
                 // at their third; then the name.
                 let mut changed = raw.get(..rows::PLAYLIST_NAME_AT).ok_or_else(cannot)?.to_vec();
                 changed.get_mut(8..12).ok_or_else(cannot)?.copy_from_slice(&node.sequence.to_le_bytes());
-                changed.extend_from_slice(&rbl_pdb::build::device_sql_string(&node.name));
+                changed.extend_from_slice(&rb_pdb::build::device_sql_string(&node.name));
                 tree_rows.push(changed);
             }
         }
         for node in after.iter().filter(|n| !written.contains(&n.id)) {
             tree_rows.push(rows::playlist_row(node.id, node.parent, node.sequence, node.folder, &node.name));
         }
-        next = rbl_pdb::build::replace_table(&next, PLAYLIST_TREE, &tree_rows).ok_or_else(cannot)?;
+        next = rb_pdb::build::replace_table(&next, PLAYLIST_TREE, &tree_rows).ok_or_else(cannot)?;
     }
 
     let changed: BTreeSet<u32> = old
@@ -778,14 +778,14 @@ fn rewrite_pdb(bytes: &[u8], before: &[Node], after: &[Node]) -> Result<Vec<u8>>
             }
         }
         // `next` may have moved the tree's pages but not the entries'.
-        next = rbl_pdb::build::replace_table(&next, PLAYLIST_ENTRIES, &entry_rows).ok_or_else(cannot)?;
+        next = rb_pdb::build::replace_table(&next, PLAYLIST_ENTRIES, &entry_rows).ok_or_else(cannot)?;
     }
 
     let (written, _) = read_pdb(&next)?;
     check_written(&written, after)?;
     // Nothing but the two playlist tables may have moved.
     let census = |b: &[u8]| -> Result<BTreeMap<String, usize>> {
-        let mut c = rbl_pdb::Pdb::parse(b).map_err(unreadable)?.census();
+        let mut c = rb_pdb::Pdb::parse(b).map_err(unreadable)?.census();
         c.remove(&PageType::PlaylistTree.name());
         c.remove(&PageType::PlaylistEntries.name());
         Ok(c)

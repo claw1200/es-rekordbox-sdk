@@ -92,7 +92,7 @@ fn edit(root: &Path, sql: &str) {
     let conn = rusqlite::Connection::open(rbl_export::export_root(root).join("rekordbox/exportLibrary.db")).unwrap();
     conn.pragma_update(None, "cipher", "sqlcipher").unwrap();
     conn.pragma_update(None, "legacy", 4).unwrap();
-    conn.pragma_update(None, "key", rbl_onelibrary::key::passphrase().unwrap()).unwrap();
+    conn.pragma_update(None, "key", rb_onelibrary::key::passphrase().unwrap()).unwrap();
     conn.execute_batch(sql).unwrap();
 }
 
@@ -208,7 +208,7 @@ fn an_export_replaces_onelibrary_cue_rows_added_on_a_player_for_an_exported_trac
     // export would replace. Import the cues in rekordbox first."
     sync(usb.path(), &[t], &[playlist(10, &[0])]).unwrap();
 
-    let db = rbl_onelibrary::ExportLibrary::open_read_only(&rbl_export::export_root(usb.path()).join("rekordbox/exportLibrary.db")).unwrap();
+    let db = rb_onelibrary::ExportLibrary::open_read_only(&rbl_export::export_root(usb.path()).join("rekordbox/exportLibrary.db")).unwrap();
     let mut q = db.connection().prepare("SELECT inUsec FROM cue WHERE content_id=1 ORDER BY inUsec").unwrap();
     let times: Vec<i64> = q.query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect();
     assert_eq!(times, [1_000_000, 3_000_000], "the library's cue rows win on export");

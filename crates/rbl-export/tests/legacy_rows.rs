@@ -1,7 +1,7 @@
 //! The parts of `export.pdb` that NXS-era players read and the CDJ-3000 does
 //! not: each row's slot on its page, and where each playlist sits in its
 //! folder (#182). The bytes are read straight off the pages, the way the
-//! players' DeviceSQL engine reads them, not through `rbl_pdb`'s reader.
+//! players' DeviceSQL engine reads them, not through `rb_pdb`'s reader.
 //!
 //! Every stick here is written into a temporary directory.
 #![allow(clippy::pedantic, clippy::unwrap_used, clippy::expect_used, clippy::panic)]
@@ -151,8 +151,8 @@ fn playlists_are_numbered_from_0_within_their_folder_in_both_databases() {
         .collect();
     assert_eq!(tree, expected.map(|(name, at)| (name.to_owned(), at)));
 
-    let db = rbl_onelibrary::ExportLibrary::open_read_only(&dest.path().join("PIONEER/rekordbox/exportLibrary.db")).unwrap();
-    let (one, _) = rbl_onelibrary::playlists::read(db.connection()).unwrap();
+    let db = rb_onelibrary::ExportLibrary::open_read_only(&dest.path().join("PIONEER/rekordbox/exportLibrary.db")).unwrap();
+    let (one, _) = rb_onelibrary::playlists::read(db.connection()).unwrap();
     let mut one: Vec<(String, i64)> = one.into_iter().map(|row| (row.name, row.sequence)).collect();
     let mut want: Vec<(String, i64)> = expected.iter().map(|(name, at)| ((*name).to_owned(), i64::from(*at))).collect();
     one.sort();
@@ -180,7 +180,7 @@ fn track_rows_carry_the_library_ids_exportlibrary_has() {
     let mut in_pdb: Vec<(u32, u32, u32)> = rows(&file, 0).iter().map(|(_, _, row)| (u4(row, 0x48), u4(row, 0x14), u4(row, 0x18))).collect();
     in_pdb.sort();
 
-    let db = rbl_onelibrary::ExportLibrary::open_read_only(&dest.path().join("PIONEER/rekordbox/exportLibrary.db")).unwrap();
+    let db = rb_onelibrary::ExportLibrary::open_read_only(&dest.path().join("PIONEER/rekordbox/exportLibrary.db")).unwrap();
     let mut in_library: Vec<(u32, u32, u32)> = db
         .connection()
         .prepare("SELECT content_id, masterContentId, masterDbId FROM content")

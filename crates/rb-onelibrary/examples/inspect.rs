@@ -1,6 +1,6 @@
 //! Dumps an `exportLibrary.db`'s tables and schema. READ-ONLY.
 //!
-//! `cargo run -p rbl-onelibrary --example inspect -- <path>`
+//! `cargo run -p rb-onelibrary --example inspect -- <path>`
 #![allow(clippy::pedantic, clippy::print_stdout, clippy::unwrap_used, clippy::expect_used)]
 
 use std::path::PathBuf;
@@ -10,7 +10,7 @@ fn main() {
         println!("usage: inspect <exportLibrary.db>");
         return;
     };
-    let db = match rbl_onelibrary::ExportLibrary::open_read_only(&path) {
+    let db = match rb_onelibrary::ExportLibrary::open_read_only(&path) {
         Ok(db) => db,
         Err(e) => {
             println!("cannot open: {e}");

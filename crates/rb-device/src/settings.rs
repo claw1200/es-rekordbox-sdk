@@ -9,7 +9,7 @@
 use std::path::{Path, PathBuf};
 
 use rb_storage::durable::{self, Publication};
-pub use rbl_onelibrary::settings::{ColorName, MenuSlot, StickSettings};
+pub use rb_onelibrary::settings::{ColorName, MenuSlot, StickSettings};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum WaveformColor {
@@ -186,7 +186,7 @@ pub enum SettingsError {
     #[error(transparent)]
     Io(#[from] std::io::Error),
     #[error("could not access exportLibrary.db: {0}")]
-    Library(#[from] rbl_onelibrary::Error),
+    Library(#[from] rb_onelibrary::Error),
     #[error("{0}")]
     Invalid(String),
 }
@@ -262,7 +262,7 @@ fn read_files(mount_point: &Path) -> Result<DeviceSettings, SettingsError> {
     let has_device_library = pdb_path.try_exists()?;
     let device_library_background = if has_device_library {
         let bytes = std::fs::read(pdb_path)?;
-        let pdb = rbl_pdb::Pdb::parse_strict(&bytes).map_err(|error| SettingsError::Invalid(error.to_string()))?;
+        let pdb = rb_pdb::Pdb::parse_strict(&bytes).map_err(|error| SettingsError::Invalid(error.to_string()))?;
         pdb.property_strict()
             .map_err(|error| SettingsError::Invalid(error.to_string()))?
             .map(|property| property.background_color)
@@ -372,21 +372,21 @@ fn updated_pdb(
             .iter()
             .map(|color| {
                 let id = u16::try_from(color.id).map_err(|_| SettingsError::Invalid("Invalid color id".into()))?;
-                Ok(rbl_pdb::rows::color_row(id, &color.name))
+                Ok(rb_pdb::rows::color_row(id, &color.name))
             })
             .collect::<Result<_, SettingsError>>()?;
-        next = rbl_pdb::build::replace_single_page_table(&next, 6, &rows)
+        next = rb_pdb::build::replace_single_page_table(&next, 6, &rows)
             .ok_or_else(|| SettingsError::Invalid("Cannot update export.pdb color labels".into()))?;
         // A player that reads only export.pdb takes its Category, Sort and Column settings from here. A stick
         // written without these tables keeps them as they are, as rbxport's `rbl-devices` does.
         let (categories, sorts) = rbl_export::menu_rows(library);
         for (page_type, rows) in [(17, categories), (18, sorts)] {
-            if let Some(replaced) = rbl_pdb::build::replace_single_page_table(&next, page_type, &rows) {
+            if let Some(replaced) = rb_pdb::build::replace_single_page_table(&next, page_type, &rows) {
                 next = replaced;
             }
         }
     }
-    let pdb = rbl_pdb::Pdb::parse_strict(&next).map_err(|error| SettingsError::Invalid(error.to_string()))?;
+    let pdb = rb_pdb::Pdb::parse_strict(&next).map_err(|error| SettingsError::Invalid(error.to_string()))?;
     if let Some(current) = pdb.property_strict().map_err(|error| SettingsError::Invalid(error.to_string()))? {
         let mut property = current.clone();
         if let Some(library) = library {
@@ -396,9 +396,9 @@ fn updated_pdb(
             property.background_color = background;
         }
         if property != current {
-            let row = rbl_pdb::rows::property_row(&property)
+            let row = rb_pdb::rows::property_row(&property)
                 .ok_or_else(|| SettingsError::Invalid("Invalid Device Library property".into()))?;
-            next = rbl_pdb::build::replace_single_page_table(&next, 19, &[row])
+            next = rb_pdb::build::replace_single_page_table(&next, 19, &[row])
                 .ok_or_else(|| SettingsError::Invalid("Cannot update Device Library property".into()))?;
         }
     } else if background.is_some() || library.is_some() {
@@ -413,12 +413,12 @@ mod tests {
 
     #[test]
     fn damaged_pdb_structure_and_property_rows_block_reads_and_writes() {
-        let mut builder = rbl_pdb::build::FileBuilder::new(4096);
-        let property = rbl_pdb::rows::PdbProperty { created_date: "2026-10-31".into(), ..Default::default() };
-        builder.add_table(19, &[rbl_pdb::rows::property_row(&property).unwrap()]);
+        let mut builder = rb_pdb::build::FileBuilder::new(4096);
+        let property = rb_pdb::rows::PdbProperty { created_date: "2026-10-31".into(), ..Default::default() };
+        builder.add_table(19, &[rb_pdb::rows::property_row(&property).unwrap()]);
         let valid = builder.finish();
-        let parsed = rbl_pdb::Pdb::parse_strict(&valid).unwrap();
-        let table = parsed.table(rbl_pdb::PageType::Property).unwrap();
+        let parsed = rb_pdb::Pdb::parse_strict(&valid).unwrap();
+        let table = parsed.table(rb_pdb::PageType::Property).unwrap();
         let row = parsed.rows(table)[0];
         let mut cases = Vec::new();
         let mut header = vec![0; 28];
@@ -462,8 +462,8 @@ mod tests {
         let volume = tempfile::tempdir().unwrap();
         rbl_export::create_library(volume.path(), None, &[], None).unwrap();
         let root = export_root(volume.path());
-        let mut builder = rbl_pdb::build::FileBuilder::new(4096);
-        builder.add_table(6, &[rbl_pdb::rows::color_row(1, "Pink")]);
+        let mut builder = rb_pdb::build::FileBuilder::new(4096);
+        builder.add_table(6, &[rb_pdb::rows::color_row(1, "Pink")]);
         let bytes = builder.finish();
         std::fs::write(root.join("rekordbox/export.pdb"), &bytes).unwrap();
         let current = read(volume.path()).unwrap();
@@ -628,14 +628,14 @@ mod tests {
         assert_eq!(library.sub_column, next.library.as_ref().unwrap().sub_column);
         assert_eq!(
             library.categories,
-            rbl_onelibrary::settings::renumbered(&next.library.as_ref().unwrap().categories)
+            rb_onelibrary::settings::renumbered(&next.library.as_ref().unwrap().categories)
         );
-        assert_eq!(library.sorts, rbl_onelibrary::settings::renumbered(&next.library.as_ref().unwrap().sorts));
+        assert_eq!(library.sorts, rb_onelibrary::settings::renumbered(&next.library.as_ref().unwrap().sorts));
         assert_eq!(library.colors[0].name, "Favorites");
         assert_eq!(saved.device_library_background, Some(4));
         let root = export_root(volume.path());
         let pdb = std::fs::read(root.join("rekordbox/export.pdb")).unwrap();
-        let property = rbl_pdb::Pdb::parse(&pdb).unwrap().property().unwrap();
+        let property = rb_pdb::Pdb::parse(&pdb).unwrap().property().unwrap();
         assert_eq!(property.device_name, "FRIDAY");
         let db = std::fs::read(root.join("rekordbox/exportLibrary.db")).unwrap();
         let mut display = saved.clone();
@@ -661,13 +661,13 @@ mod tests {
         write_changes(volume.path(), &current, &next).unwrap();
 
         let bytes = std::fs::read(export_root(volume.path()).join("rekordbox/export.pdb")).unwrap();
-        let pdb = rbl_pdb::Pdb::parse(&bytes).unwrap();
+        let pdb = rb_pdb::Pdb::parse(&bytes).unwrap();
         let rows = |kind| {
             let table = pdb.table(kind).unwrap();
             pdb.rows(table).iter().map(|row| bytes[row.offset..row.offset + 8].to_vec()).collect::<Vec<_>>()
         };
-        let categories = rows(rbl_pdb::PageType::Categories);
-        let sorts = rows(rbl_pdb::PageType::Sorts);
+        let categories = rows(rb_pdb::PageType::Categories);
+        let sorts = rows(rb_pdb::PageType::Sorts);
         assert!(categories.contains(&vec![0x05, 0x00, 0x06, 0x00, 0x05, 0x00, 0x0b, 0x00]), "BPM shown eleventh");
         assert!(
             sorts.contains(&vec![0x05, 0x00, 0x04, 0x00, 0x02, 0x05, 0x00, 0x00]),

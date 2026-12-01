@@ -109,8 +109,8 @@ fn analyse_author_export_and_read_it_back() {
     assert_eq!(check.analysis_present, 1);
 
     let bytes = std::fs::read(dest.path().join("PIONEER/rekordbox/export.pdb")).unwrap();
-    let pdb = rbl_pdb::Pdb::parse(&bytes).unwrap();
-    let rows = pdb.track_rows(pdb.table(rbl_pdb::PageType::Tracks).unwrap());
+    let pdb = rb_pdb::Pdb::parse(&bytes).unwrap();
+    let rows = pdb.track_rows(pdb.table(rb_pdb::PageType::Tracks).unwrap());
     assert_eq!(rows[0].title, "Click 128");
     let exported_bpm = f64::from(rows[0].tempo_x100) / 100.0;
     assert!((exported_bpm - 128.0).abs() < 1.0, "exported {exported_bpm}");

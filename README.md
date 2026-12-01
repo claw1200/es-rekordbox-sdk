@@ -17,8 +17,9 @@ not contain a CLI.
 - `rb-anlz`: ANLZ analysis files: parsing and writing them, waveforms, beat grids, phrases, cues and timeline shifts.
 - `rb-audio`: where rekordbox's timeline starts in an audio file, and conversion to a format every player plays.
 - `rb-usb`: typed inspection, export, and explicit recovery service.
-- `rbl-*`: stick database builders and readers, and the export engine,
-  derived from rbxport and being folded into the `rb-*` crates.
+- `rb-pdb`: `export.pdb`, the DeviceSQL database a stick carries, read and built.
+- `rb-onelibrary`: `exportLibrary.db`, a stick's OneLibrary database, read and built.
+- `rbl-export`: the export engine, derived from rbxport and being folded into `rb-usb`.
 
 ## Build And Test
 
@@ -29,11 +30,11 @@ cargo test --workspace --locked
 node check-layers.mjs
 ```
 
-Format the `rb-*` crates. The `rbl-*` crates aren't rustfmt-formatted yet, so formatting
-them whole would bury real changes; format each one as it is folded into an `rb-*` crate:
+Format the `rb-*` crates. `rbl-export` isn't rustfmt-formatted yet, so formatting it
+whole would bury real changes; it is formatted when it is folded into `rb-usb`:
 
 ```sh
-cargo fmt -p rb-anlz -p rb-audio -p rb-device -p rb-library -p rb-model -p rb-storage -p rb-usb
+cargo fmt -p rb-anlz -p rb-audio -p rb-device -p rb-library -p rb-model -p rb-onelibrary -p rb-pdb -p rb-storage -p rb-usb
 ```
 
 ## USB Safety Contract

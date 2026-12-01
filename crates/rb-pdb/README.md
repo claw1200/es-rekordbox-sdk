@@ -1,8 +1,6 @@
-# rbl-pdb
+# rb-pdb
 
-[Crate index](../README.md) · [Architecture](../../docs/development/architecture.md)
-
-Reads and builds the legacy DeviceSQL database stored as `PIONEER/rekordbox/export.pdb`. This is the binary-format layer, not USB export orchestration.
+Reads and builds the legacy DeviceSQL database stored as `PIONEER/rekordbox/export.pdb`. This is the binary-format layer, not USB export orchestration. It began as rbxport's `rbl-pdb`; see [UPSTREAM.md](../../UPSTREAM.md).
 
 ## Start here
 
@@ -26,13 +24,7 @@ Presence bits determine which row offsets are live; deleted rows may leave offse
 
 ## Run focused checks
 
-From the repository root:
-
 ```sh
-RB_LITE_TEST=1 cargo test -p rbl-pdb
-cargo clippy -p rbl-pdb --all-targets -- -D warnings
+cargo test -p rb-pdb
+cargo clippy -p rb-pdb --all-targets
 ```
-
-Follow the [test guide](../../docs/development/testing.md) for broader checks
-and the [contribution guide](../../CONTRIBUTING.md) before preparing a change.
-

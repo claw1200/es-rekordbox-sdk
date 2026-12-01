@@ -9,9 +9,9 @@
 //! 88, album row on page 236, track row on page 240].
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use rbl_pdb::build::{device_sql_string, long_utf16le, push_device_sql_string, FileBuilder};
-use rbl_pdb::rows::{album_row, artist_row, track_row, TrackInput, TRACK_STRINGS};
-use rbl_pdb::{PageType, Pdb};
+use rb_pdb::build::{device_sql_string, long_utf16le, push_device_sql_string, FileBuilder};
+use rb_pdb::rows::{album_row, artist_row, track_row, TrackInput, TRACK_STRINGS};
+use rb_pdb::{PageType, Pdb};
 
 fn hex(text: &str) -> Vec<u8> {
     text.split_whitespace().map(|h| u8::from_str_radix(h, 16).unwrap()).collect()

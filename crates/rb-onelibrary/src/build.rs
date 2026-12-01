@@ -3,7 +3,7 @@
 //! Everything here — the schema, the menu definitions, the colour names — was
 //! transcribed from a real rekordbox-authored export
 //! (`~/code/cdj3k-emu/tests/fixtures/usb-real.img`), read with
-//! `cargo run -p rbl-onelibrary --example inspect`. None of it is invented.
+//! `cargo run -p rb-onelibrary --example inspect`. None of it is invented.
 //!
 //! The reference tables matter more than they look. `menuItem`, `category` and
 //! `sort` are how rekordbox knows which browse columns exist and in what

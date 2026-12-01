@@ -2,9 +2,9 @@
 //! writer and reader agreeing with them.
 #![allow(clippy::pedantic, clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use rbl_pdb::build::{replace_single_page_table, FileBuilder};
-use rbl_pdb::rows::{property_row, PdbProperty};
-use rbl_pdb::Pdb;
+use rb_pdb::build::{replace_single_page_table, FileBuilder};
+use rb_pdb::rows::{property_row, PdbProperty};
+use rb_pdb::Pdb;
 
 const PAGE: usize = 4096;
 

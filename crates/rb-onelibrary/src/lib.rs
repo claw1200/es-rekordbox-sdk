@@ -44,7 +44,7 @@ pub(crate) fn unlock(conn: &Connection, passphrase: &str) -> Result<()> {
 
 /// Returns once `SQLCipher`'s process-wide setup has finished.
 ///
-/// `sqlite3_initialize` marks SQLite initialized before it runs `SQLCipher`'s
+/// `sqlite3_initialize` marks `SQLite` initialized before it runs `SQLCipher`'s
 /// own setup, so a connection keyed on another thread in that window fails
 /// with "An error occurred with PRAGMA key or rekey" (bundled `SQLCipher`
 /// 4.14.0). Keying a throwaway in-memory database until it succeeds waits

@@ -37,7 +37,7 @@ fn edit_one_library(volume: &Path, statement: &str) {
     let connection = rusqlite::Connection::open(volume.join("PIONEER/rekordbox/exportLibrary.db")).unwrap();
     connection.pragma_update(None, "cipher", "sqlcipher").unwrap();
     connection.pragma_update(None, "legacy", 4).unwrap();
-    connection.pragma_update(None, "key", rbl_onelibrary::key::passphrase().unwrap()).unwrap();
+    connection.pragma_update(None, "key", rb_onelibrary::key::passphrase().unwrap()).unwrap();
     connection.execute_batch(statement).unwrap();
 }
 
@@ -74,7 +74,7 @@ fn edited_selected_metadata_requires_an_explicit_library_resolution_and_receipt(
     let receipt = rbl_export::Manifest::load(volume.path()).unwrap().review.unwrap();
     assert_eq!(receipt.token, decisions.token);
     assert_eq!(receipt.resolutions, decisions.resolutions);
-    let database = rbl_onelibrary::ExportLibrary::open_read_only(&volume.path().join("PIONEER/rekordbox/exportLibrary.db")).unwrap();
+    let database = rb_onelibrary::ExportLibrary::open_read_only(&volume.path().join("PIONEER/rekordbox/exportLibrary.db")).unwrap();
     let title: String = database.connection().query_row("SELECT title FROM content WHERE content_id=1", [], |row| row.get(0)).unwrap();
     assert_eq!(title, "Library title");
 }
@@ -252,7 +252,7 @@ fn changed_tag_and_membership_are_independently_reviewable() {
         resolutions: [(changed_tag.id.clone(), Resolution::UseLibrary), (changed_membership.id.clone(), Resolution::UseLibrary)].into(),
     };
     export_with_tags(volume.path(), &tracks, &playlists, &tags, &sync, Some(&decisions)).unwrap();
-    let library = rbl_onelibrary::ExportLibrary::open_read_only(&volume.path().join("PIONEER/rekordbox/exportLibrary.db")).unwrap();
+    let library = rb_onelibrary::ExportLibrary::open_read_only(&volume.path().join("PIONEER/rekordbox/exportLibrary.db")).unwrap();
     let name: String = library.connection().query_row("SELECT name FROM myTag WHERE myTag_id=99", [], |row| row.get(0)).unwrap();
     let members: i64 = library.connection().query_row("SELECT COUNT(*) FROM myTag_content WHERE content_id=1 AND myTag_id=99", [], |row| row.get(0)).unwrap();
     assert_eq!(name, "Library tag");
@@ -279,7 +279,7 @@ fn use_library_decision_replaces_a_device_edited_playlist() {
     assert_eq!(playlist.allowed_resolutions, [Resolution::UseLibrary]);
     let decisions = Decisions { token: inspection.token, resolutions: [(playlist.id.clone(), Resolution::UseLibrary)].into() };
     export(volume.path(), &tracks, &playlists, &sync, Some(&decisions)).unwrap();
-    let database = rbl_onelibrary::ExportLibrary::open_read_only(&volume.path().join("PIONEER/rekordbox/exportLibrary.db")).unwrap();
+    let database = rb_onelibrary::ExportLibrary::open_read_only(&volume.path().join("PIONEER/rekordbox/exportLibrary.db")).unwrap();
     let count: i64 = database.connection().query_row("SELECT COUNT(*) FROM playlist_content WHERE playlist_id=1", [], |row| row.get(0)).unwrap();
     assert_eq!(count, 1);
 }

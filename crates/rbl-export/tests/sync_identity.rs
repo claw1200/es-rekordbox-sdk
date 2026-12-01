@@ -259,7 +259,7 @@ fn differing_ids_preserve_folders_membership_and_unchecked_playlists() {
         // Both databases describe the same tree. Only their numeric IDs differ:
         // legacy: CHANGEOVER=1, SHOWS=2, Radius=3, Doof=4
         // Plus:   CHANGEOVER=2, SHOWS=3, Radius=5, Doof=4
-        let conn = rbl_onelibrary::playlists::open_read_write(
+        let conn = rb_onelibrary::playlists::open_read_write(
             &dest.path().join("PIONEER/rekordbox/exportLibrary.db"),
         )
         .unwrap();

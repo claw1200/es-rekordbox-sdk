@@ -90,7 +90,7 @@ fn edit(root: &Path, sql: &str) {
     .unwrap();
     conn.pragma_update(None, "cipher", "sqlcipher").unwrap();
     conn.pragma_update(None, "legacy", 4).unwrap();
-    conn.pragma_update(None, "key", rbl_onelibrary::key::passphrase().unwrap())
+    conn.pragma_update(None, "key", rb_onelibrary::key::passphrase().unwrap())
         .unwrap();
     conn.execute_batch(sql).unwrap();
 }

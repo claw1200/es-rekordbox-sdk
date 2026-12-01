@@ -202,9 +202,9 @@ fn a_track_added_again_is_a_second_entry_as_rekordbox_writes_it() {
     assert_eq!(add(one, vec![1], true).changed, 1);
 
     let bytes = db(dest.path(), pdb);
-    let file = rbl_pdb::Pdb::parse(&bytes).unwrap();
+    let file = rb_pdb::Pdb::parse(&bytes).unwrap();
     let mut entries: Vec<(u32, u32)> = file
-        .playlist_entries(file.table(rbl_pdb::PageType::PlaylistEntries).unwrap())
+        .playlist_entries(file.table(rb_pdb::PageType::PlaylistEntries).unwrap())
         .into_iter()
         .filter(|e| e.playlist_id == p186)
         .map(|e| (e.entry_index, e.track_id))
@@ -212,7 +212,7 @@ fn a_track_added_again_is_a_second_entry_as_rekordbox_writes_it() {
     entries.sort_unstable();
     assert_eq!(entries, vec![(1, 1), (2, 2), (3, 3), (4, 2), (5, 3), (6, 4)]);
 
-    let library = rbl_onelibrary::ExportLibrary::open_read_only(&dest.path().join("PIONEER/rekordbox/exportLibrary.db")).unwrap();
+    let library = rb_onelibrary::ExportLibrary::open_read_only(&dest.path().join("PIONEER/rekordbox/exportLibrary.db")).unwrap();
     let mut statement = library
         .connection()
         .prepare("SELECT content_id, sequenceNo FROM playlist_content WHERE playlist_id = ?1 ORDER BY sequenceNo")
@@ -239,7 +239,7 @@ fn a_large_playlist_grows_and_shrinks_across_pages() {
     let read = device_library::read(dest.path(), Format::DeviceLibrary).unwrap();
     assert_eq!(read.node(all).unwrap().tracks, vec![600]);
     assert_eq!(read.node(copy.id).unwrap().tracks.len(), 600);
-    let pdb = rbl_pdb::Pdb::parse(&db(dest.path(), Format::DeviceLibrary)).unwrap().census();
+    let pdb = rb_pdb::Pdb::parse(&db(dest.path(), Format::DeviceLibrary)).unwrap().census();
     assert_eq!(pdb["tracks"], 600);
 }
 
@@ -313,14 +313,14 @@ fn rig_stick(src: &Path, dest: &Path) {
     // those numbers back so rekordbox's edits start from the same rows.
     let pdb_path = dest.join("PIONEER/rekordbox/export.pdb");
     let tree = [
-        rbl_pdb::rows::playlist_row(1, 0, 1, true, "Folder A"),
-        rbl_pdb::rows::playlist_row(2, 1, 2, false, "Inside A"),
-        rbl_pdb::rows::playlist_row(3, 0, 3, false, "Top List"),
+        rb_pdb::rows::playlist_row(1, 0, 1, true, "Folder A"),
+        rb_pdb::rows::playlist_row(2, 1, 2, false, "Inside A"),
+        rb_pdb::rows::playlist_row(3, 0, 3, false, "Top List"),
     ];
-    let pdb = rbl_pdb::build::replace_table(&std::fs::read(&pdb_path).unwrap(), 7, &tree).unwrap();
+    let pdb = rb_pdb::build::replace_table(&std::fs::read(&pdb_path).unwrap(), 7, &tree).unwrap();
     std::fs::write(&pdb_path, pdb).unwrap();
-    let change = rbl_onelibrary::playlists::Change { sequence: vec![(1, 0), (2, 1), (3, 2)], ..Default::default() };
-    rbl_onelibrary::playlists::apply(&dest.join("PIONEER/rekordbox/exportLibrary.db"), &change).unwrap();
+    let change = rb_onelibrary::playlists::Change { sequence: vec![(1, 0), (2, 1), (3, 2)], ..Default::default() };
+    rb_onelibrary::playlists::apply(&dest.join("PIONEER/rekordbox/exportLibrary.db"), &change).unwrap();
 }
 
 /// `(id, parent, sequence, name, tracks)` of every node, by id.

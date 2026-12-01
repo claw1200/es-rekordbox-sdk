@@ -1,12 +1,12 @@
 //! Prints the device settings a real `exportLibrary.db` carries, as the
 //! device panel's tabs would show them. READ-ONLY.
 //!
-//! `cargo run -p rbl-onelibrary --example stick_settings -- <exportLibrary.db>`
+//! `cargo run -p rb-onelibrary --example stick_settings -- <exportLibrary.db>`
 #![allow(clippy::pedantic, clippy::print_stdout, clippy::unwrap_used, clippy::expect_used)]
 
 use std::path::PathBuf;
 
-use rbl_onelibrary::settings::StickSettings;
+use rb_onelibrary::settings::StickSettings;
 
 fn main() {
     let Some(path) = std::env::args().nth(1).map(PathBuf::from) else {

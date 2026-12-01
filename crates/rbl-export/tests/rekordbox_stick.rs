@@ -196,7 +196,7 @@ fn another_writers_track_keeps_its_file_when_this_library_wants_the_same_name() 
 /// Gives a track a different comment in `exportLibrary.db` than in
 /// `export.pdb`.
 fn disagree_on_comment(dest: &Path, device_id: u32) {
-    let one = rbl_onelibrary::playlists::open_read_write(&dest.join("PIONEER/rekordbox/exportLibrary.db")).unwrap();
+    let one = rb_onelibrary::playlists::open_read_write(&dest.join("PIONEER/rekordbox/exportLibrary.db")).unwrap();
     assert_eq!(one.execute("UPDATE content SET djComment = 'edited' WHERE content_id = ?1", [device_id]).unwrap(), 1);
 }
 

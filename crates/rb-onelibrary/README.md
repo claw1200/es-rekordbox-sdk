@@ -1,8 +1,6 @@
-# rbl-onelibrary
+# rb-onelibrary
 
-[Crate index](../README.md) · [Architecture](../../docs/development/architecture.md)
-
-Reads and builds the SQLCipher `exportLibrary.db` used by Device Library Plus / OneLibrary. `rbl-export` coordinates it with the legacy `export.pdb` library.
+Reads and builds the SQLCipher `exportLibrary.db` used by Device Library Plus / OneLibrary. `rbl-export` coordinates it with the legacy `export.pdb` library. It began as rbxport's `rbl-onelibrary`; see [UPSTREAM.md](../../UPSTREAM.md).
 
 ## Start here
 
@@ -27,13 +25,7 @@ Cipher initialization order is part of the file contract. Do not print or copy p
 
 ## Run focused checks
 
-From the repository root:
-
 ```sh
-RB_LITE_TEST=1 cargo test -p rbl-onelibrary
-cargo clippy -p rbl-onelibrary --all-targets -- -D warnings
+cargo test -p rb-onelibrary
+cargo clippy -p rb-onelibrary --all-targets
 ```
-
-Follow the [test guide](../../docs/development/testing.md) for broader checks
-and the [contribution guide](../../CONTRIBUTING.md) before preparing a change.
-

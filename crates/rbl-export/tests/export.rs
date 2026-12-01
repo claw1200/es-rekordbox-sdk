@@ -102,17 +102,17 @@ fn metadata_survives_the_round_trip() {
     export(dest.path(), &[t], &[]).unwrap();
 
     let bytes = std::fs::read(dest.path().join("PIONEER/rekordbox/export.pdb")).unwrap();
-    let pdb = rbl_pdb::Pdb::parse(&bytes).unwrap();
-    let rows = pdb.track_rows(pdb.table(rbl_pdb::PageType::Tracks).unwrap());
+    let pdb = rb_pdb::Pdb::parse(&bytes).unwrap();
+    let rows = pdb.track_rows(pdb.table(rb_pdb::PageType::Tracks).unwrap());
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].title, "Ébano — Tiësto Remix");
     assert_eq!(rows[0].tempo_x100, 12_345);
     assert_eq!(rows[0].comment, "8A - C - 128");
 
     // The key and artist tables must carry the names, referenced by id.
-    let keys = pdb.named_rows(pdb.table(rbl_pdb::PageType::Keys).unwrap());
+    let keys = pdb.named_rows(pdb.table(rb_pdb::PageType::Keys).unwrap());
     assert!(keys.iter().any(|k| k.name == "Ebm"), "{keys:?}");
-    let artists = pdb.named_rows(pdb.table(rbl_pdb::PageType::Artists).unwrap());
+    let artists = pdb.named_rows(pdb.table(rb_pdb::PageType::Artists).unwrap());
     assert!(artists.iter().any(|a| a.name == "Tiësto"), "{artists:?}");
 }
 
@@ -130,8 +130,8 @@ fn verification_rejects_player_incompatible_records_and_sync_repairs_them() {
     let path = dest.path().join("PIONEER/rekordbox/export.pdb");
     for (field, message) in [(0, "record subtype"), (0x56, "record trailer"), (0x5a, "audio format"), (0x5c, "record trailer")] {
         let mut bytes = std::fs::read(&path).unwrap();
-        let parsed = rbl_pdb::Pdb::parse(&bytes).unwrap();
-        let offset = parsed.rows(parsed.table(rbl_pdb::PageType::Tracks).unwrap())[0].offset;
+        let parsed = rb_pdb::Pdb::parse(&bytes).unwrap();
+        let offset = parsed.rows(parsed.table(rb_pdb::PageType::Tracks).unwrap())[0].offset;
         bytes[offset + field..offset + field + 2].fill(0);
         std::fs::write(&path, bytes).unwrap();
         let bad = verify(dest.path()).unwrap();
@@ -157,8 +157,8 @@ fn every_export_carries_rekordboxs_eight_colours() {
     export(dest.path(), &[track(src.path(), 1, "T", "A")], &[]).unwrap();
 
     let bytes = std::fs::read(dest.path().join("PIONEER/rekordbox/export.pdb")).unwrap();
-    let pdb = rbl_pdb::Pdb::parse(&bytes).unwrap();
-    let colors = pdb.named_rows(pdb.table(rbl_pdb::PageType::Colors).unwrap());
+    let pdb = rb_pdb::Pdb::parse(&bytes).unwrap();
+    let colors = pdb.named_rows(pdb.table(rb_pdb::PageType::Colors).unwrap());
     let names: Vec<String> = colors.into_iter().map(|c| c.name).collect();
     assert_eq!(
         names,
@@ -272,8 +272,8 @@ fn analysis_files_land_where_the_database_says_they_do() {
     export(dest.path(), &[track(src.path(), 1, "T", "A")], &[]).unwrap();
 
     let bytes = std::fs::read(dest.path().join("PIONEER/rekordbox/export.pdb")).unwrap();
-    let pdb = rbl_pdb::Pdb::parse(&bytes).unwrap();
-    let rows = pdb.track_rows(pdb.table(rbl_pdb::PageType::Tracks).unwrap());
+    let pdb = rb_pdb::Pdb::parse(&bytes).unwrap();
+    let rows = pdb.track_rows(pdb.table(rb_pdb::PageType::Tracks).unwrap());
     let analyze = &rows[0].analyze_path;
     assert!(analyze.starts_with("/PIONEER/USBANLZ/"), "{analyze}");
     assert!(analyze.ends_with("ANLZ0000.DAT"), "{analyze}");
@@ -307,7 +307,7 @@ fn an_export_carries_a_readable_export_library_beside_the_pdb() {
     let path = dir.path().join("PIONEER/rekordbox/exportLibrary.db");
     assert!(path.exists(), "exportLibrary.db is missing");
 
-    let db = rbl_onelibrary::ExportLibrary::open_read_only(&path).expect("open");
+    let db = rb_onelibrary::ExportLibrary::open_read_only(&path).expect("open");
     assert_eq!(db.count("content").unwrap(), 2);
     assert_eq!(db.count("playlist").unwrap(), 1);
     assert_eq!(db.count("playlist_content").unwrap(), 2);
@@ -333,7 +333,7 @@ fn an_export_carries_a_readable_export_library_beside_the_pdb() {
 
 #[test]
 fn a_fresh_stick_takes_the_defaults_it_is_given_and_keeps_them_after() {
-    use rbl_onelibrary::settings::StickSettings;
+    use rb_onelibrary::settings::StickSettings;
 
     let src = tempfile::tempdir().unwrap();
     let dest = common::stick();
@@ -364,7 +364,7 @@ fn a_fresh_stick_takes_the_defaults_it_is_given_and_keeps_them_after() {
 
 #[test]
 fn the_pdb_property_row_names_the_stick_and_keeps_its_background_colour() {
-    use rbl_onelibrary::settings::StickSettings;
+    use rb_onelibrary::settings::StickSettings;
 
     let src = tempfile::tempdir().unwrap();
     let dest = common::stick();
@@ -374,7 +374,7 @@ fn the_pdb_property_row_names_the_stick_and_keeps_its_background_colour() {
 
     let pdb_path = dest.path().join("PIONEER/rekordbox/export.pdb");
     let bytes = std::fs::read(&pdb_path).unwrap();
-    let property = rbl_pdb::Pdb::parse(&bytes).unwrap().property().expect("a property row");
+    let property = rb_pdb::Pdb::parse(&bytes).unwrap().property().expect("a property row");
     // The same name and count as exportLibrary.db's property row.
     assert_eq!(property.device_name, "FRIDAY");
     assert_eq!(property.contents, 2);
@@ -383,15 +383,15 @@ fn the_pdb_property_row_names_the_stick_and_keeps_its_background_colour() {
     assert_eq!(property.background_color, 0);
 
     // rekordbox sets "Background Color : Device Library" to Blue.
-    let blue = rbl_pdb::rows::PdbProperty { background_color: 7, ..property };
-    let row = rbl_pdb::rows::property_row(&blue).unwrap();
-    let patched = rbl_pdb::build::replace_single_page_table(&bytes, 19, &[row]).unwrap();
+    let blue = rb_pdb::rows::PdbProperty { background_color: 7, ..property };
+    let row = rb_pdb::rows::property_row(&blue).unwrap();
+    let patched = rb_pdb::build::replace_single_page_table(&bytes, 19, &[row]).unwrap();
     std::fs::write(&pdb_path, patched).unwrap();
 
     // A sync rebuilds export.pdb and keeps the colour.
     rbl_export::export_with(dest.path(), &tracks[..1], &[], None).unwrap();
     let bytes = std::fs::read(&pdb_path).unwrap();
-    let kept = rbl_pdb::Pdb::parse(&bytes).unwrap().property().unwrap();
+    let kept = rb_pdb::Pdb::parse(&bytes).unwrap().property().unwrap();
     assert_eq!(kept.background_color, 7);
     assert_eq!(kept.device_name, "FRIDAY");
     assert_eq!(kept.contents, 1);
@@ -407,17 +407,17 @@ fn a_blank_stick_is_given_the_database_folders_rekordbox_creates_on_connect() {
     assert!(stick.path().join("Contents").is_dir());
 
     let bytes = std::fs::read(stick.path().join("PIONEER/rekordbox/export.pdb")).unwrap();
-    let pdb = rbl_pdb::Pdb::parse(&bytes).expect("parses");
+    let pdb = rb_pdb::Pdb::parse(&bytes).expect("parses");
     // The twenty tables rekordbox writes, in its order, with the constant
     // rows in place and nothing in the ones the library fills.
     let types: Vec<u32> = pdb.tables.iter().map(|t| match t.page_type {
-        rbl_pdb::PageType::Other(v) => v,
-        known => (0..20).find(|&v| rbl_pdb::PageType::name(known) == rbl_pdb::PageType::name(match v {
-            0 => rbl_pdb::PageType::Tracks, 1 => rbl_pdb::PageType::Genres, 2 => rbl_pdb::PageType::Artists,
-            3 => rbl_pdb::PageType::Albums, 4 => rbl_pdb::PageType::Labels, 5 => rbl_pdb::PageType::Keys,
-            6 => rbl_pdb::PageType::Colors, 7 => rbl_pdb::PageType::PlaylistTree, 8 => rbl_pdb::PageType::PlaylistEntries,
-            13 => rbl_pdb::PageType::Artwork, 16 => rbl_pdb::PageType::Columns, 17 => rbl_pdb::PageType::Categories,
-            18 => rbl_pdb::PageType::Sorts, 19 => rbl_pdb::PageType::Property, other => rbl_pdb::PageType::Other(other),
+        rb_pdb::PageType::Other(v) => v,
+        known => (0..20).find(|&v| rb_pdb::PageType::name(known) == rb_pdb::PageType::name(match v {
+            0 => rb_pdb::PageType::Tracks, 1 => rb_pdb::PageType::Genres, 2 => rb_pdb::PageType::Artists,
+            3 => rb_pdb::PageType::Albums, 4 => rb_pdb::PageType::Labels, 5 => rb_pdb::PageType::Keys,
+            6 => rb_pdb::PageType::Colors, 7 => rb_pdb::PageType::PlaylistTree, 8 => rb_pdb::PageType::PlaylistEntries,
+            13 => rb_pdb::PageType::Artwork, 16 => rb_pdb::PageType::Columns, 17 => rb_pdb::PageType::Categories,
+            18 => rb_pdb::PageType::Sorts, 19 => rb_pdb::PageType::Property, other => rb_pdb::PageType::Other(other),
         })).unwrap_or(u32::MAX),
     }).collect();
     assert_eq!(types, (0..20).collect::<Vec<u32>>());
@@ -430,7 +430,7 @@ fn a_blank_stick_is_given_the_database_folders_rekordbox_creates_on_connect() {
     assert_eq!(census.get("property"), Some(&1));
 
     // Its settings can be read and written like any stick's.
-    let settings = rbl_onelibrary::settings::StickSettings::read(&stick.path().join("PIONEER/rekordbox/exportLibrary.db")).expect("settings");
+    let settings = rb_onelibrary::settings::StickSettings::read(&stick.path().join("PIONEER/rekordbox/exportLibrary.db")).expect("settings");
     assert_eq!(settings.categories.len(), 22);
 
     // Asking again leaves what is there.
@@ -477,8 +477,8 @@ fn directory_names_are_cut_where_rekordbox_cuts_them_and_the_file_name_is_not() 
 
     // The database carries the library's file size, not the copy's.
     let bytes = std::fs::read(dir.path().join("PIONEER/rekordbox/export.pdb")).unwrap();
-    let pdb = rbl_pdb::Pdb::parse(&bytes).unwrap();
-    let rows = pdb.track_rows(pdb.table(rbl_pdb::PageType::Tracks).unwrap());
+    let pdb = rb_pdb::Pdb::parse(&bytes).unwrap();
+    let rows = pdb.track_rows(pdb.table(rb_pdb::PageType::Tracks).unwrap());
     assert_eq!(rows[0].file_size, 12_965_026);
     // No AppleDouble sidecar beside the copy: only the bytes were copied.
     let names: Vec<String> = std::fs::read_dir(dir.path().join("Contents/Disco Lines & Tinashe").join(&album_dir))
@@ -567,13 +567,13 @@ fn artwork_and_my_tags_go_to_the_stick_with_the_tracks() {
 
     // The pdb names the image and the tracks point at it.
     let bytes = std::fs::read(dest.path().join("PIONEER/rekordbox/export.pdb")).unwrap();
-    let pdb = rbl_pdb::Pdb::parse(&bytes).unwrap();
-    let artwork = pdb.table(rbl_pdb::PageType::Artwork).expect("an artwork table");
+    let pdb = rb_pdb::Pdb::parse(&bytes).unwrap();
+    let artwork = pdb.table(rb_pdb::PageType::Artwork).expect("an artwork table");
     let rows = pdb.named_rows(artwork);
     assert_eq!(rows.len(), 1);
     assert_eq!((rows[0].id, rows[0].name.as_str()), (1, "/PIONEER/Artwork/00001/a1.jpg"));
     let mut by_title: Vec<(String, u32)> = pdb
-        .track_rows(pdb.table(rbl_pdb::PageType::Tracks).unwrap())
+        .track_rows(pdb.table(rb_pdb::PageType::Tracks).unwrap())
         .into_iter()
         .map(|t| (t.title, t.artwork_id))
         .collect();
@@ -582,7 +582,7 @@ fn artwork_and_my_tags_go_to_the_stick_with_the_tracks() {
 
     // And exportLibrary.db carries the image, every tag, and the memberships
     // of the tags that exist.
-    let lib = rbl_onelibrary::ExportLibrary::open_read_only(&dest.path().join("PIONEER/rekordbox/exportLibrary.db")).unwrap();
+    let lib = rb_onelibrary::ExportLibrary::open_read_only(&dest.path().join("PIONEER/rekordbox/exportLibrary.db")).unwrap();
     assert_eq!(lib.count("image").unwrap(), 1);
     assert_eq!(lib.count("myTag").unwrap(), 3);
     assert_eq!(lib.count("myTag_content").unwrap(), 3);
@@ -598,14 +598,14 @@ fn artwork_and_my_tags_go_to_the_stick_with_the_tracks() {
     // memberships against the tracks' export.pdb ids, which is what a
     // player's Track Filter reads (#316).
     let id_of = |title: &str| -> u32 {
-        pdb.track_rows(pdb.table(rbl_pdb::PageType::Tracks).unwrap()).into_iter().find(|t| t.title == title).unwrap().id
+        pdb.track_rows(pdb.table(rb_pdb::PageType::Tracks).unwrap()).into_iter().find(|t| t.title == title).unwrap().id
     };
     let ext_bytes = std::fs::read(dest.path().join("PIONEER/rekordbox/exportExt.pdb")).unwrap();
-    let ext = rbl_pdb::Pdb::parse(&ext_bytes).unwrap();
-    assert_eq!(ext.rows(ext.table(rbl_pdb::PageType::Albums).unwrap()).len(), 3, "type 3: every tag");
+    let ext = rb_pdb::Pdb::parse(&ext_bytes).unwrap();
+    assert_eq!(ext.rows(ext.table(rb_pdb::PageType::Albums).unwrap()).len(), 3, "type 3: every tag");
     // A row is 0, the track, the tag, an empty string; by track.
     let rows: Vec<(u32, u32)> = ext
-        .rows(ext.table(rbl_pdb::PageType::Labels).unwrap())
+        .rows(ext.table(rb_pdb::PageType::Labels).unwrap())
         .iter()
         .map(|&r| (ext.u4_at(r, 0x04), ext.u4_at(r, 0x08)))
         .collect();
@@ -712,9 +712,9 @@ fn compatibility_conversion_reuses_outputs_updates_paths_and_can_be_disabled() {
         assert_eq!(anlz.beat_grid().unwrap(), beats);
         if compatibility.is_some() { assert_eq!(anlz.path().as_deref(), Some(entry.audio.as_str())); }
         let pdb_bytes = std::fs::read(dest.path().join("PIONEER/rekordbox/export.pdb")).unwrap();
-        let pdb = rbl_pdb::Pdb::parse(&pdb_bytes).unwrap();
-        let rows = pdb.track_rows(pdb.table(rbl_pdb::PageType::Tracks).unwrap());
-        let raw = pdb.rows(pdb.table(rbl_pdb::PageType::Tracks).unwrap())[0];
+        let pdb = rb_pdb::Pdb::parse(&pdb_bytes).unwrap();
+        let rows = pdb.track_rows(pdb.table(rb_pdb::PageType::Tracks).unwrap());
+        let raw = pdb.rows(pdb.table(rb_pdb::PageType::Tracks).unwrap())[0];
         assert_eq!(pdb.u2_at(raw, 0x5a), match ext { "wav" => 11, "aiff" => 12, "mp3" => 1, "flac" => 5, _ => unreachable!() },
             "the CDJ format must describe the exported audio, including conversion");
         assert_eq!(rows[0].file_path, entry.audio);
@@ -798,12 +798,12 @@ fn exports_cues_metadata_and_all_companions_and_repairs_a_missing_ext() {
     let parsed = rb_anlz::Anlz::read(&ext).unwrap();
     assert_eq!(parsed.path().as_deref(),Some(saved.audio.as_str()));
     assert_eq!(parsed.waveform(b"PWV3").unwrap().1, &[4,5,6]);
-    let db = rbl_onelibrary::ExportLibrary::open_read_only(&dest.path().join("PIONEER/rekordbox/exportLibrary.db")).unwrap();
+    let db = rb_onelibrary::ExportLibrary::open_read_only(&dest.path().join("PIONEER/rekordbox/exportLibrary.db")).unwrap();
     let metadata: (i64,i64,i64,i64,i64,i64) = db.connection().query_row("SELECT trackNo,discNo,bitDepth,djPlayCount,analysedBits,isHotCueAutoLoadOn FROM content",[],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?,r.get(4)?,r.get(5)?))).unwrap();
     assert_eq!(metadata,(7,2,24,42,41,1));
     let bytes = std::fs::read(dest.path().join("PIONEER/rekordbox/export.pdb")).unwrap();
-    let pdb = rbl_pdb::Pdb::parse(&bytes).unwrap();
-    let row = pdb.rows(pdb.table(rbl_pdb::PageType::Tracks).unwrap())[0];
+    let pdb = rb_pdb::Pdb::parse(&bytes).unwrap();
+    let row = pdb.rows(pdb.table(rb_pdb::PageType::Tracks).unwrap())[0];
     assert_eq!(pdb.string_ref(row, 0x5e + 7 * 2), "ON");
     let count:i64 = db.connection().query_row("SELECT count(*) FROM cue",[],|r|r.get(0)).unwrap();
     assert_eq!(count,3);
@@ -924,11 +924,11 @@ fn a_track_that_cannot_be_converted_is_reported_and_the_rest_still_sync() {
 
 #[test]
 fn default_device_settings_give_rekordboxs_reference_menu_rows() {
-    use rbl_onelibrary::settings::StickSettings;
+    use rb_onelibrary::settings::StickSettings;
     let owned = |rows: &[&[u8]]| rows.iter().map(|row| row.to_vec()).collect::<Vec<_>>();
     let (categories, sorts) = rbl_export::menu_rows(&StickSettings::default());
-    assert_eq!(categories, owned(rbl_pdb::reference::CATEGORIES));
-    assert_eq!(sorts, owned(rbl_pdb::reference::SORTS));
+    assert_eq!(categories, owned(rb_pdb::reference::CATEGORIES));
+    assert_eq!(sorts, owned(rb_pdb::reference::SORTS));
 }
 
 /// #619: a stick rekordbox exported with the Sort tab at BPM, DATE ADDED, DJ
@@ -938,7 +938,7 @@ fn default_device_settings_give_rekordboxs_reference_menu_rows() {
 /// pages in place, so only the set of rows is compared, not their order.
 #[test]
 fn changed_device_settings_give_the_menu_rows_rekordbox_wrote_for_them() {
-    use rbl_onelibrary::settings::StickSettings;
+    use rb_onelibrary::settings::StickSettings;
     let mut settings = StickSettings::default();
     for sort in &mut settings.sorts {
         sort.visible = false;
@@ -989,8 +989,8 @@ fn changed_device_settings_give_the_menu_rows_rekordbox_wrote_for_them() {
 /// not know gets no row.
 #[test]
 fn menu_rows_number_and_filter_the_slots_as_export_library_db_does() {
-    use rbl_onelibrary::build::reference::MENU_ITEMS;
-    use rbl_onelibrary::settings::{renumbered, MenuSlot, StickSettings};
+    use rb_onelibrary::build::reference::MENU_ITEMS;
+    use rb_onelibrary::settings::{renumbered, MenuSlot, StickSettings};
     let mut settings = StickSettings::default();
     for slots in [&mut settings.categories, &mut settings.sorts] {
         for slot in slots.iter_mut().filter(|s| s.visible) {

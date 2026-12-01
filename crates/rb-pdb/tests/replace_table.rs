@@ -2,9 +2,9 @@
 //! back as the new rows, and no byte of any other table may move.
 #![allow(clippy::pedantic, clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use rbl_pdb::build::{device_sql_string, replace_table, FileBuilder};
-use rbl_pdb::rows::{playlist_entry_row, playlist_row};
-use rbl_pdb::{PageType, Pdb};
+use rb_pdb::build::{device_sql_string, replace_table, FileBuilder};
+use rb_pdb::rows::{playlist_entry_row, playlist_row};
+use rb_pdb::{PageType, Pdb};
 
 const PAGE: usize = 4096;
 

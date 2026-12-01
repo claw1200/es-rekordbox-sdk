@@ -2,7 +2,7 @@
 //! browse-menu names a player reads — to see whether order or visibility is
 //! encoded there. READ-ONLY.
 //!
-//! `cargo run -p rbl-pdb --example columns -- <export.pdb>`
+//! `cargo run -p rb-pdb --example columns -- <export.pdb>`
 #![allow(clippy::pedantic, clippy::print_stdout, clippy::unwrap_used, clippy::expect_used)]
 
 fn main() {
@@ -11,9 +11,9 @@ fn main() {
         return;
     };
     let bytes = std::fs::read(&path).expect("read");
-    let pdb = rbl_pdb::Pdb::parse(&bytes).expect("parse");
+    let pdb = rb_pdb::Pdb::parse(&bytes).expect("parse");
     for table in &pdb.tables {
-        if !matches!(table.page_type, rbl_pdb::PageType::Columns | rbl_pdb::PageType::Colors) {
+        if !matches!(table.page_type, rb_pdb::PageType::Columns | rb_pdb::PageType::Colors) {
             continue;
         }
         println!("== {}", table.page_type.name());

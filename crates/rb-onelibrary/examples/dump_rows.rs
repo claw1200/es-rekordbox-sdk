@@ -1,7 +1,7 @@
 //! Prints the rows of the reference tables an export has to reproduce.
 //! READ-ONLY.
 //!
-//! `cargo run -p rbl-onelibrary --example dump_rows -- <path> <table>...`
+//! `cargo run -p rb-onelibrary --example dump_rows -- <path> <table>...`
 #![allow(clippy::pedantic, clippy::print_stdout, clippy::unwrap_used, clippy::expect_used)]
 
 use std::path::PathBuf;
@@ -15,7 +15,7 @@ fn main() {
         return;
     };
     let tables: Vec<String> = args.collect();
-    let db = rbl_onelibrary::ExportLibrary::open_read_only(&path).expect("open");
+    let db = rb_onelibrary::ExportLibrary::open_read_only(&path).expect("open");
     let conn = db.connection();
 
     for table in &tables {

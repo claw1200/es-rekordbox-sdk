@@ -1,9 +1,10 @@
 [package]
-name = "rbl-onelibrary"
-version = "1.9.0"
+name = "rb-onelibrary"
+version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
+publish.workspace = true
 description = "exportLibrary.db: the SQLCipher database rekordbox reads a stick back from."
 
 [lints]

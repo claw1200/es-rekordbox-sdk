@@ -1,10 +1,11 @@
 [package]
-name = "rbl-pdb"
-version = "1.9.0"
+name = "rb-pdb"
+version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
-description = "Reader for the DeviceSQL database rekordbox writes to USB media."
+publish.workspace = true
+description = "export.pdb: the DeviceSQL database rekordbox writes to a stick, read and built."
 
 [lints]
 workspace = true
