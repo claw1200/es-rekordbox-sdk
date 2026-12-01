@@ -678,7 +678,7 @@ fn compatibility_conversion_reuses_outputs_updates_paths_and_can_be_disabled() {
     let src = tempfile::tempdir().unwrap();
     let dest = common::stick();
     let source = src.path().join("source.flac");
-    let original = include_bytes!("../../rbl-audio/tests/fixtures/stereo-96k.flac");
+    let original = include_bytes!("../../rb-audio/tests/fixtures/stereo-96k.flac");
     std::fs::write(&source, original).unwrap();
     let beats = vec![rb_anlz::Beat { beat_number: 1, tempo_x100: 12800, time_ms: 75 }];
     let mut builder = rb_anlz::AnlzBuilder::new();
@@ -750,9 +750,9 @@ fn compatibility_does_not_reencode_already_compatible_audio() {
     let src = tempfile::tempdir().unwrap();
     let dest = common::stick();
     let source = src.path().join("compatible.wav");
-    rbl_audio::compatibility::convert(
-        &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../rbl-audio/tests/fixtures/stereo-96k.flac"),
-        &source, rbl_audio::compatibility::Format::Wav,
+    rb_audio::compatibility::convert(
+        &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../rb-audio/tests/fixtures/stereo-96k.flac"),
+        &source, rb_audio::compatibility::Format::Wav,
     ).unwrap();
     let original = std::fs::read(&source).unwrap();
     let tracks = vec![SourceTrack { source_path: source, title: "Compatible".into(), ..Default::default() }];
@@ -897,7 +897,7 @@ fn a_track_that_cannot_be_converted_is_reported_and_the_rest_still_sync() {
     use rbl_export::{CompatibilityFormat, ExportOptions, export_with_options};
     let src = tempfile::tempdir().unwrap();
     let dest = common::stick();
-    let flac = include_bytes!("../../rbl-audio/tests/fixtures/stereo-96k.flac");
+    let flac = include_bytes!("../../rb-audio/tests/fixtures/stereo-96k.flac");
     let mut tracks = Vec::new();
     for (id, title, bytes) in [
         (1, "Good", flac.to_vec()),

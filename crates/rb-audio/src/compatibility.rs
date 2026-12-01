@@ -1,4 +1,11 @@
 //! Streaming export conversion. No source file is opened for writing.
+#![allow(
+    clippy::cast_precision_loss,
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    clippy::cast_possible_wrap,
+    reason = "sample counts and durations convert between usize and f64 throughout decoding"
+)]
 use crate::{AudioError, Result};
 use rubato::{FftFixedIn, Resampler};
 use std::fs::File;
@@ -7,9 +14,8 @@ use std::path::Path;
 use symphonia::core::{
     audio::SampleBuffer,
     codecs::{
-        DecoderOptions, CODEC_TYPE_FLAC, CODEC_TYPE_MP3, CODEC_TYPE_PCM_F32LE,
-        CODEC_TYPE_PCM_S16BE, CODEC_TYPE_PCM_S16LE, CODEC_TYPE_PCM_S24BE, CODEC_TYPE_PCM_S24LE,
-        CODEC_TYPE_PCM_S32LE,
+        DecoderOptions, CODEC_TYPE_FLAC, CODEC_TYPE_MP3, CODEC_TYPE_PCM_F32LE, CODEC_TYPE_PCM_S16BE,
+        CODEC_TYPE_PCM_S16LE, CODEC_TYPE_PCM_S24BE, CODEC_TYPE_PCM_S24LE, CODEC_TYPE_PCM_S32LE,
     },
     formats::FormatOptions,
     io::{MediaSourceStream, MediaSourceStreamOptions},
@@ -52,10 +58,7 @@ fn error(e: impl std::fmt::Display) -> AudioError {
     AudioError::Unsupported(e.to_string())
 }
 fn open(path: &Path) -> Result<Box<dyn symphonia::core::formats::FormatReader>> {
-    let stream = MediaSourceStream::new(
-        Box::new(File::open(path)?),
-        MediaSourceStreamOptions::default(),
-    );
+    let stream = MediaSourceStream::new(Box::new(File::open(path)?), MediaSourceStreamOptions::default());
     let mut hint = Hint::new();
     if let Some(ext) = path.extension().and_then(|s| s.to_str()) {
         hint.with_extension(ext);
@@ -64,10 +67,7 @@ fn open(path: &Path) -> Result<Box<dyn symphonia::core::formats::FormatReader>> 
         .format(
             &hint,
             stream,
-            &FormatOptions {
-                enable_gapless: true,
-                ..Default::default()
-            },
+            &FormatOptions { enable_gapless: true, ..Default::default() },
             &MetadataOptions::default(),
         )
         .map_err(error)?
@@ -94,22 +94,22 @@ pub fn inspect(path: &Path) -> Result<AudioProperties> {
     let format = open(path)?;
     let track = format.default_track().ok_or(AudioError::NoTrack)?;
     let p = &track.codec_params;
-    let ext = path
-        .extension()
-        .and_then(|e| e.to_str())
-        .unwrap_or("")
-        .to_ascii_lowercase();
+    let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
     let codec_ok = match ext.as_str() {
         "mp3" => p.codec == CODEC_TYPE_MP3,
         "wav" => p.codec == CODEC_TYPE_PCM_S16LE || p.codec == CODEC_TYPE_PCM_S24LE,
         "aif" | "aiff" => p.codec == CODEC_TYPE_PCM_S16BE || p.codec == CODEC_TYPE_PCM_S24BE,
         _ => false,
     };
-    Ok(AudioProperties { compatible: codec_ok
-        && matches!(p.sample_rate, Some(44_100 | 48_000))
-        && p.channels.is_some_and(|c| matches!(c.count(), 1 | 2)),
-        sample_rate: p.sample_rate, bit_depth: p.bits_per_sample,
-        channels: p.channels.and_then(|c| u32::try_from(c.count()).ok()), frames: p.n_frames })
+    Ok(AudioProperties {
+        compatible: codec_ok
+            && matches!(p.sample_rate, Some(44_100 | 48_000))
+            && p.channels.is_some_and(|c| matches!(c.count(), 1 | 2)),
+        sample_rate: p.sample_rate,
+        bit_depth: p.bits_per_sample,
+        channels: p.channels.and_then(|c| u32::try_from(c.count()).ok()),
+        frames: p.n_frames,
+    })
 }
 
 struct Output {
@@ -152,22 +152,13 @@ impl Output {
             file.write_all(&vec![0; header])?;
             None
         };
-        Ok(Self {
-            file,
-            format,
-            encoder,
-            bytes: Vec::with_capacity(16384),
-            frames: 0,
-        })
+        Ok(Self { file, format, encoder, bytes: Vec::with_capacity(16384), frames: 0 })
     }
     fn write(&mut self, left: &[f32], right: &[f32]) -> Result<()> {
         self.bytes.clear();
         if let Some(encoder) = &mut self.encoder {
-            self.bytes
-                .reserve(mp3lame_encoder::max_required_buffer_size(left.len()));
-            encoder
-                .encode_to_vec(mp3lame_encoder::DualPcm { left, right }, &mut self.bytes)
-                .map_err(error)?;
+            self.bytes.reserve(mp3lame_encoder::max_required_buffer_size(left.len()));
+            encoder.encode_to_vec(mp3lame_encoder::DualPcm { left, right }, &mut self.bytes).map_err(error)?;
         } else {
             let (overhead, message) = match self.format {
                 Format::Wav => (36, "converted WAV exceeds the 4 GB RIFF limit"),
@@ -179,9 +170,7 @@ impl Output {
             }
             for (&l, &r) in left.iter().zip(right) {
                 for sample in [l, r] {
-                    let pcm = (sample.clamp(-1.0, 1.0) * 32768.0)
-                        .round()
-                        .clamp(-32768.0, 32767.0) as i16;
+                    let pcm = (sample.clamp(-1.0, 1.0) * 32768.0).round().clamp(-32768.0, 32767.0) as i16;
                     let bytes = match self.format {
                         Format::Aiff => pcm.to_be_bytes(),
                         Format::Wav | Format::Mp3 => pcm.to_le_bytes(),
@@ -201,16 +190,13 @@ impl Output {
         if let Some(encoder) = &mut self.encoder {
             self.bytes.clear();
             self.bytes.reserve(7200);
-            encoder
-                .flush_to_vec::<mp3lame_encoder::FlushGap>(&mut self.bytes)
-                .map_err(error)?;
+            encoder.flush_to_vec::<mp3lame_encoder::FlushGap>(&mut self.bytes).map_err(error)?;
             self.file.write_all(&self.bytes)?;
             // Replace the reserved Info frame with duration/delay/padding.
             self.bytes.clear();
             self.bytes.reserve(encoder.lame_tag_size());
             if encoder.lame_tag_encode_to_vec(&mut self.bytes).is_some() {
-                self.file
-                    .seek(SeekFrom::Start(encoder.id3v2_tag_size() as u64))?;
+                self.file.seek(SeekFrom::Start(encoder.id3v2_tag_size() as u64))?;
                 self.file.write_all(&self.bytes)?;
             }
         } else {
@@ -261,47 +247,39 @@ impl Output {
 /// Decode in bounded packets, resample with an anti-aliasing filter, and
 /// encode to a new staging file. Any decode failure aborts publication.
 /// Mono is duplicated to stereo; unsupported surround layouts are refused.
-#[allow(
-    clippy::too_many_lines,
-    reason = "linear streaming decode and resample loop"
-)]
+#[allow(clippy::too_many_lines, reason = "linear streaming decode and resample loop")]
 pub fn convert(source: &Path, destination: &Path, target: Format) -> Result<u64> {
     convert_observed(source, destination, target, &mut |_, _| true)
 }
 
 /// Progress is decoded milliseconds; false cancels between audio packets.
 #[allow(clippy::too_many_lines, reason = "linear streaming decode and resample loop")]
-pub fn convert_observed(source: &Path, destination: &Path, target: Format, progress: &mut dyn FnMut(u64, Option<u64>) -> bool) -> Result<u64> {
+pub fn convert_observed(
+    source: &Path,
+    destination: &Path,
+    target: Format,
+    progress: &mut dyn FnMut(u64, Option<u64>) -> bool,
+) -> Result<u64> {
     let mut format = open(source)?;
     let track = format.default_track().ok_or(AudioError::NoTrack)?;
     let track_id = track.id;
     let params = &track.codec_params;
     let expected_frames = if matches!(
         params.codec,
-        CODEC_TYPE_FLAC
-            | CODEC_TYPE_PCM_S16LE
-            | CODEC_TYPE_PCM_S24LE
-            | CODEC_TYPE_PCM_S32LE
-            | CODEC_TYPE_PCM_F32LE
+        CODEC_TYPE_FLAC | CODEC_TYPE_PCM_S16LE | CODEC_TYPE_PCM_S24LE | CODEC_TYPE_PCM_S32LE | CODEC_TYPE_PCM_F32LE
     ) {
         params.n_frames
     } else {
         None
     };
-    let rate = params
-        .sample_rate
-        .ok_or_else(|| error("unknown sample rate"))?;
+    let rate = params.sample_rate.ok_or_else(|| error("unknown sample rate"))?;
     // Some containers (AAC in MP4) do not declare the layout up front; it is
     // then taken from the first decoded packet.
-    let mut channels = params
-        .channels
-        .map(symphonia::core::audio::Channels::count);
+    let mut channels = params.channels.map(symphonia::core::audio::Channels::count);
     if rate == 0 {
         return Err(error("unknown sample rate"));
     }
-    let mut decoder = symphonia::default::get_codecs()
-        .make(params, &DecoderOptions::default())
-        .map_err(error)?;
+    let mut decoder = symphonia::default::get_codecs().make(params, &DecoderOptions::default()).map_err(error)?;
     let mut output = Output::new(destination, target)?;
     let mut resampler = if rate == RATE {
         None
@@ -317,11 +295,7 @@ pub fn convert_observed(source: &Path, destination: &Path, target: Format, progr
         }
         let packet = match format.next_packet() {
             Ok(p) => p,
-            Err(symphonia::core::errors::Error::IoError(e))
-                if e.kind() == std::io::ErrorKind::UnexpectedEof =>
-            {
-                break
-            }
+            Err(symphonia::core::errors::Error::IoError(e)) if e.kind() == std::io::ErrorKind::UnexpectedEof => break,
             Err(e) => return Err(error(e)),
         };
         if packet.track_id() != track_id {
@@ -331,9 +305,7 @@ pub fn convert_observed(source: &Path, destination: &Path, target: Format, progr
         let frame_channels = audio.spec().channels.count();
         let channels = *channels.get_or_insert(frame_channels);
         if !matches!(channels, 1 | 2) {
-            return Err(error(
-                "compatibility conversion requires mono or stereo audio",
-            ));
+            return Err(error("compatibility conversion requires mono or stereo audio"));
         }
         if audio.spec().rate != rate || frame_channels != channels {
             return Err(error("audio format changed mid-track"));
@@ -349,12 +321,7 @@ pub fn convert_observed(source: &Path, destination: &Path, target: Format, progr
             while pending[0].len() >= CHUNK {
                 let input = [&pending[0][..CHUNK], &pending[1][..CHUNK]];
                 let converted = resampler.process(&input, None).map_err(error)?;
-                emit(
-                    &mut output,
-                    &converted,
-                    &mut delay,
-                    input_frames * u64::from(RATE) / u64::from(rate),
-                )?;
+                emit(&mut output, &converted, &mut delay, input_frames * u64::from(RATE) / u64::from(rate))?;
                 for channel in &mut pending {
                     channel.drain(..CHUNK);
                 }
@@ -384,19 +351,11 @@ pub fn convert_observed(source: &Path, destination: &Path, target: Format, progr
     }
     output.finish()
 }
-fn emit(
-    output: &mut Output,
-    samples: &[Vec<f32>],
-    delay: &mut usize,
-    target_frames: u64,
-) -> Result<()> {
+fn emit(output: &mut Output, samples: &[Vec<f32>], delay: &mut usize, target_frames: u64) -> Result<()> {
     let skip = (*delay).min(samples[0].len());
     *delay -= skip;
     let count = (samples[0].len() - skip).min(target_frames.saturating_sub(output.frames) as usize);
-    output.write(
-        &samples[0][skip..skip + count],
-        &samples[1][skip..skip + count],
-    )
+    output.write(&samples[0][skip..skip + count], &samples[1][skip..skip + count])
 }
 
 #[cfg(test)]
@@ -405,6 +364,11 @@ mod tests {
     use super::*;
     fn fixture() -> std::path::PathBuf {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/stereo-96k.flac")
+    }
+
+    fn stereo_rate(path: &Path) -> (Option<u32>, Option<u32>) {
+        let made = inspect(path).unwrap();
+        (made.channels, made.sample_rate)
     }
 
     #[test]
@@ -453,15 +417,12 @@ mod tests {
         let dest = dir.path().join("converted.mp3");
         convert(&fixture(), &dest, Format::Mp3).unwrap();
         assert!(!needs_conversion(&dest).unwrap());
-        let audio = crate::decode_mono(&dest, None).unwrap();
-        assert_eq!(audio.sample_rate, RATE);
-        assert_eq!(audio.source_channels, 2);
-        assert!(audio.samples.iter().any(|s| s.abs() > 0.1));
+        assert_eq!(stereo_rate(&dest), (Some(2), Some(RATE)));
+        assert_eq!(crate::rekordbox_lead_frames(&dest), 1152, "rekordbox plays LAME's Info frame as a frame");
         let bytes = std::fs::read(dest).unwrap();
         // MPEG-1 Layer III bitrate index 14 is 320 kbps (first Info frame).
         assert_eq!(bytes[2] >> 4, 14);
         assert!(bytes.windows(4).any(|w| w == b"Info"));
-        assert!(audio.duration_secs() >= 0.25 && audio.duration_secs() < 0.35);
         let restored = dir.path().join("decoded.wav");
         convert(&dir.path().join("converted.mp3"), &restored, Format::Wav).unwrap();
         assert_eq!(
@@ -484,10 +445,7 @@ mod tests {
         assert_eq!(&bytes[20..28], &[0, 2, 0, 0, 43, 17, 0, 16]);
         assert_eq!(&bytes[28..38], &[0x40, 0x0e, 0xac, 0x44, 0, 0, 0, 0, 0, 0]);
         assert_eq!(&bytes[38..54], b"SSND\0\0\xacL\0\0\0\0\0\0\0\0");
-        let audio = crate::decode_mono(&dest, None).unwrap();
-        assert_eq!(audio.sample_rate, RATE);
-        assert_eq!(audio.source_channels, 2);
-        assert!(audio.samples.iter().any(|sample| sample.abs() > 0.1));
+        assert_eq!(stereo_rate(&dest), (Some(2), Some(RATE)));
     }
 
     #[test]

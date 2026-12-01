@@ -624,6 +624,15 @@ dependencies = [
 [[package]]
 name = "rb-audio"
 version = "0.1.0"
+dependencies = [
+ "mp3lame-encoder",
+ "rb-storage",
+ "rubato",
+ "serde",
+ "symphonia",
+ "tempfile",
+ "thiserror 2.0.21",
+]
 
 [[package]]
 name = "rb-device"
@@ -691,21 +700,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "rbl-audio"
-version = "1.9.0"
-dependencies = [
- "mp3lame-encoder",
- "rb-audio",
- "rb-storage",
- "rubato",
- "serde",
- "symphonia",
- "tempfile",
- "thiserror 2.0.21",
- "tracing",
-]
-
-[[package]]
 name = "rbl-export"
 version = "1.9.0"
 dependencies = [
@@ -713,9 +707,9 @@ dependencies = [
  "chrono",
  "fs2",
  "rb-anlz",
+ "rb-audio",
  "rb-model",
  "rb-storage",
- "rbl-audio",
  "rbl-onelibrary",
  "rbl-pdb",
  "rusqlite",

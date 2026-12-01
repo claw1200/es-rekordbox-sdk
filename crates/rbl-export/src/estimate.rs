@@ -110,7 +110,7 @@ pub(crate) fn estimate_inspected(
         let conversion = compatibility
             .filter(|_| !preserved)
             .map(|format| Target::Builtin(format.audio()))
-            .filter(|_| cache.map_or_else(|| rbl_audio::compatibility::needs_conversion(&track.source_path).unwrap_or(false), |cache| cache.needs_conversion(&track.source_path).unwrap_or(false)))
+            .filter(|_| cache.map_or_else(|| rb_audio::compatibility::needs_conversion(&track.source_path).unwrap_or(false), |cache| cache.needs_conversion(&track.source_path).unwrap_or(false)))
             .or_else(|| converter.filter(|c| !preserved && c.wants(&track.source_path).unwrap_or(false)).map(Target::External));
         // The library's own file, already where the stick needs it; a converted copy goes beside it.
         if conversion.is_none() && on_stick.get(index).is_some_and(Option::is_some) {
@@ -168,8 +168,8 @@ pub(crate) fn estimate_inspected(
                 .and_then(|p| p.frames.zip(p.sample_rate.filter(|rate| *rate > 0)))
                 .map_or(u64::from(track.duration_sec), |(frames, rate)| frames.div_ceil(u64::from(rate)));
             match target {
-                rbl_audio::compatibility::Format::Wav | rbl_audio::compatibility::Format::Aiff => duration.saturating_add(1).saturating_mul(44_100 * 4).saturating_add(4096),
-                rbl_audio::compatibility::Format::Mp3 => duration.saturating_add(1).saturating_mul(40_000).saturating_add(8192),
+                rb_audio::compatibility::Format::Wav | rb_audio::compatibility::Format::Aiff => duration.saturating_add(1).saturating_mul(44_100 * 4).saturating_add(4096),
+                rb_audio::compatibility::Format::Mp3 => duration.saturating_add(1).saturating_mul(40_000).saturating_add(8192),
             }
         });
         result.actions.insert(key, if conversion.is_some() { AudioAction::Convert } else { AudioAction::Copy });
