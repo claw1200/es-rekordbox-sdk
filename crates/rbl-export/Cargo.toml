@@ -18,6 +18,7 @@ tempfile = "3"
 rb-storage = { path = "../rb-storage" }
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 rb-pdb = { path = "../rb-pdb" }
+rb-device = { path = "../rb-device" }
 rb-onelibrary = { path = "../rb-onelibrary" }
 rb-anlz = { path = "../rb-anlz" }
 rb-model = { path = "../rb-model" }

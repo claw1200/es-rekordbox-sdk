@@ -730,6 +730,7 @@ dependencies = [
  "fs2",
  "rb-anlz",
  "rb-audio",
+ "rb-device",
  "rb-model",
  "rb-onelibrary",
  "rb-pdb",

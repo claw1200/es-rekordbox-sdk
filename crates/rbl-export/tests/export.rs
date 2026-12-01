@@ -926,7 +926,7 @@ fn a_track_that_cannot_be_converted_is_reported_and_the_rest_still_sync() {
 fn default_device_settings_give_rekordboxs_reference_menu_rows() {
     use rb_onelibrary::settings::StickSettings;
     let owned = |rows: &[&[u8]]| rows.iter().map(|row| row.to_vec()).collect::<Vec<_>>();
-    let (categories, sorts) = rbl_export::menu_rows(&StickSettings::default());
+    let (categories, sorts) = rb_device::settings::menu_rows(&StickSettings::default());
     assert_eq!(categories, owned(rb_pdb::reference::CATEGORIES));
     assert_eq!(sorts, owned(rb_pdb::reference::SORTS));
 }
@@ -964,7 +964,7 @@ fn changed_device_settings_give_the_menu_rows_rekordbox_wrote_for_them() {
         rows.sort();
         rows
     };
-    let (categories, sorts) = rbl_export::menu_rows(&settings);
+    let (categories, sorts) = rb_device::settings::menu_rows(&settings);
     assert_eq!(hex(&categories), sorted(&[
         "0100010063010000", "0600070063010000", "0700080063010000", "0800090063010000",
         "09000a0063010000", "0a000b0063010000", "0d000f0063010000", "0e00130004010000",
@@ -1013,7 +1013,7 @@ fn menu_rows_number_and_filter_the_slots_as_export_library_db_does() {
         rows
     };
     let u2 = |row: &[u8], at: usize| u16::from_le_bytes([row[at], row[at + 1]]);
-    let (categories, sorts) = rbl_export::menu_rows(&settings);
+    let (categories, sorts) = rb_device::settings::menu_rows(&settings);
     let mut got: Vec<(u16, bool, u16)> = categories.iter().map(|r| (u2(r, 0), r[5] & 1 == 0, u2(r, 6))).collect();
     got.sort_unstable();
     assert_eq!(got, expected(&settings.categories));

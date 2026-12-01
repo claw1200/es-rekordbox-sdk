@@ -9,7 +9,6 @@ publish.workspace = true
 fs2 = "0.4"
 rb-anlz = { path = "../rb-anlz" }
 rb-storage = { path = "../rb-storage" }
-rbl-export = { path = "../rbl-export" }
 rb-onelibrary = { path = "../rb-onelibrary" }
 rb-pdb = { path = "../rb-pdb" }
 rusqlite.workspace = true

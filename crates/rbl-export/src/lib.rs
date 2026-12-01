@@ -2307,44 +2307,11 @@ struct PdbTables<'a> {
     menus: Option<&'a rb_onelibrary::settings::StickSettings>,
 }
 
-/// The `categories` (type 17) and `sorts` (type 18) rows of `export.pdb`
-/// for a stick's device settings, in the order rekordbox writes them: the
-/// hidden rows by id, then the shown ones by position [OBS 7.2.11 reference
-/// rows]. A player that reads only `export.pdb`, such as the XDJ-1000, takes
-/// its Category, Sort and Column settings from these rows, not from
-/// `exportLibrary.db` (#619). The slots are numbered and filtered as
-/// `exportLibrary.db` gets them, so both describe the same menu. The
-/// defaults give rekordbox's reference bytes.
-#[must_use]
-pub fn menu_rows(settings: &rb_onelibrary::settings::StickSettings) -> (Vec<Vec<u8>>, Vec<Vec<u8>>) {
-    use rb_onelibrary::build::reference::MENU_ITEMS;
-    use rb_onelibrary::settings::{renumbered, MenuSlot};
-    let ordered = |slots: &[MenuSlot]| {
-        let known = |s: &MenuSlot| MENU_ITEMS.iter().any(|(id, _, _)| *id == s.menu_item);
-        let mut slots: Vec<MenuSlot> = renumbered(slots).into_iter().filter(known).collect();
-        slots.sort_by_key(|s| (s.visible, if s.visible { s.seq } else { s.id }));
-        slots
-    };
-    let id = |value: i64| u16::try_from(value).unwrap_or(0);
-    let categories = ordered(&settings.categories)
-        .iter()
-        .map(|s| rb_pdb::rows::category_row(id(s.menu_item), id(s.id), s.visible, id(s.seq)))
-        .collect();
-    let sorts = ordered(&settings.sorts)
-        .iter()
-        .map(|s| {
-            let seq = u8::try_from(s.seq).unwrap_or(0);
-            rb_pdb::rows::sort_row(id(s.menu_item), id(s.id), s.visible, seq, settings.sub_column == Some(s.menu_item))
-        })
-        .collect();
-    (categories, sorts)
-}
-
 /// Builds `export.pdb` with the twenty tables rekordbox writes, in its
 /// order: the eight the library fills, the eight colours, the artwork
 /// (type 13) among six that are always empty (types 9 to 15), the browse column
 /// names (`rb_pdb::reference`), the browse categories and sorts
-/// ([`menu_rows`]), and the
+/// ([`rb_device::settings::menu_rows`]), and the
 /// one `property` row: device name, track count, the export's date and the
 /// Device Library background colour [OBS 7.2.14]. A player looks the table
 /// list up by type, so the empty ones have to be there.
@@ -2396,7 +2363,7 @@ fn build_pdb(tables: &PdbTables<'_>) -> Vec<u8> {
     }
     let constant = |rows: &[&[u8]]| rows.iter().map(|row| row.to_vec()).collect::<Vec<_>>();
     file.add_table(16, &constant(reference::COLUMNS));
-    let (categories, sorts) = menu_rows(&tables.menus.cloned().unwrap_or_default());
+    let (categories, sorts) = rb_device::settings::menu_rows(&tables.menus.cloned().unwrap_or_default());
     file.add_table(17, &categories);
     file.add_table(18, &sorts);
     // The local day, as rekordbox dates the export where the machine is.

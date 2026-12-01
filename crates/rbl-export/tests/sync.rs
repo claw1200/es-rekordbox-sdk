@@ -314,7 +314,7 @@ fn a_sync_keeps_the_settings_the_stick_already_carries() {
         let table = pdb.table(kind).unwrap();
         pdb.rows(table).iter().map(|row| bytes[row.offset..row.offset + 8].to_vec()).collect::<Vec<_>>()
     };
-    let (categories, sorts) = rbl_export::menu_rows(&settings);
+    let (categories, sorts) = rb_device::settings::menu_rows(&settings);
     assert_eq!(rows(rb_pdb::PageType::Categories), categories);
     assert_eq!(rows(rb_pdb::PageType::Sorts), sorts);
     // And the bytes themselves: GENRE shown eleventh, KEY the right column,

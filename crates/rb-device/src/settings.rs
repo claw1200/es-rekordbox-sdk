@@ -8,8 +8,8 @@
 
 use std::path::{Path, PathBuf};
 
-use rb_storage::durable::{self, Publication};
 pub use rb_onelibrary::settings::{ColorName, MenuSlot, StickSettings};
+use rb_storage::durable::{self, Publication};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum WaveformColor {
@@ -360,6 +360,39 @@ fn write_inner(
     Ok(())
 }
 
+/// The `categories` (type 17) and `sorts` (type 18) rows of `export.pdb`
+/// for a stick's device settings, in the order rekordbox writes them: the
+/// hidden rows by id, then the shown ones by position [OBS 7.2.11 reference
+/// rows]. A player that reads only `export.pdb`, such as the XDJ-1000, takes
+/// its Category, Sort and Column settings from these rows, not from
+/// `exportLibrary.db` (#619). The slots are numbered and filtered as
+/// `exportLibrary.db` gets them, so both describe the same menu. The
+/// defaults give rekordbox's reference bytes.
+#[must_use]
+pub fn menu_rows(settings: &rb_onelibrary::settings::StickSettings) -> (Vec<Vec<u8>>, Vec<Vec<u8>>) {
+    use rb_onelibrary::build::reference::MENU_ITEMS;
+    use rb_onelibrary::settings::{renumbered, MenuSlot};
+    let ordered = |slots: &[MenuSlot]| {
+        let known = |s: &MenuSlot| MENU_ITEMS.iter().any(|(id, _, _)| *id == s.menu_item);
+        let mut slots: Vec<MenuSlot> = renumbered(slots).into_iter().filter(known).collect();
+        slots.sort_by_key(|s| (s.visible, if s.visible { s.seq } else { s.id }));
+        slots
+    };
+    let id = |value: i64| u16::try_from(value).unwrap_or(0);
+    let categories = ordered(&settings.categories)
+        .iter()
+        .map(|s| rb_pdb::rows::category_row(id(s.menu_item), id(s.id), s.visible, id(s.seq)))
+        .collect();
+    let sorts = ordered(&settings.sorts)
+        .iter()
+        .map(|s| {
+            let seq = u8::try_from(s.seq).unwrap_or(0);
+            rb_pdb::rows::sort_row(id(s.menu_item), id(s.id), s.visible, seq, settings.sub_column == Some(s.menu_item))
+        })
+        .collect();
+    (categories, sorts)
+}
+
 fn updated_pdb(
     bytes: &[u8],
     library: Option<&StickSettings>,
@@ -379,7 +412,7 @@ fn updated_pdb(
             .ok_or_else(|| SettingsError::Invalid("Cannot update export.pdb color labels".into()))?;
         // A player that reads only export.pdb takes its Category, Sort and Column settings from here. A stick
         // written without these tables keeps them as they are, as rbxport's `rbl-devices` does.
-        let (categories, sorts) = rbl_export::menu_rows(library);
+        let (categories, sorts) = menu_rows(library);
         for (page_type, rows) in [(17, categories), (18, sorts)] {
             if let Some(replaced) = rb_pdb::build::replace_single_page_table(&next, page_type, &rows) {
                 next = replaced;
@@ -626,10 +659,7 @@ mod tests {
         assert_eq!(library.device_name, "FRIDAY");
         assert_eq!(library.background_color_type, 8);
         assert_eq!(library.sub_column, next.library.as_ref().unwrap().sub_column);
-        assert_eq!(
-            library.categories,
-            rb_onelibrary::settings::renumbered(&next.library.as_ref().unwrap().categories)
-        );
+        assert_eq!(library.categories, rb_onelibrary::settings::renumbered(&next.library.as_ref().unwrap().categories));
         assert_eq!(library.sorts, rb_onelibrary::settings::renumbered(&next.library.as_ref().unwrap().sorts));
         assert_eq!(library.colors[0].name, "Favorites");
         assert_eq!(saved.device_library_background, Some(4));
