@@ -1,4 +1,5 @@
 //! Exports through the public SDK service and reads both device formats back.
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use std::path::{Path, PathBuf};
 

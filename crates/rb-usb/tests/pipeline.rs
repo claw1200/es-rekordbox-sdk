@@ -92,11 +92,8 @@ fn analyse_author_export_and_read_it_back() {
         analysis: vec![("DAT".into(), dat)],
         ..rb_usb::engine::SourceTrack::default()
     };
-    let playlist = rb_usb::engine::SourcePlaylist {
-        name: "Fixture set".into(),
-        track_indices: vec![0],
-        ..Default::default()
-    };
+    let playlist =
+        rb_usb::engine::SourcePlaylist { name: "Fixture set".into(), track_indices: vec![0], ..Default::default() };
     let report = rb_usb::engine::export(dest.path(), &[track], &[playlist]).unwrap();
     assert_eq!(report.tracks, 1);
     assert_eq!(report.analysis_files, 1);

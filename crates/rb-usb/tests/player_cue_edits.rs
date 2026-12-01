@@ -13,7 +13,9 @@ mod common;
 use rb_anlz::cues::ExportCue;
 use rb_anlz::{Anlz, AnlzBuilder, Beat};
 use rb_model::conflict::{ConflictKind, Decisions, Resolution, Severity};
-use rb_usb::engine::{export_cancellable, export_full, verify, ExportOptions, Manifest, SourcePlaylist, SourceTrack, SyncSource};
+use rb_usb::engine::{
+    export_cancellable, export_full, verify, ExportOptions, Manifest, SourcePlaylist, SourceTrack, SyncSource,
+};
 use std::path::{Path, PathBuf};
 
 fn library_cues() -> Vec<ExportCue> {
@@ -24,7 +26,10 @@ fn library_cues() -> Vec<ExportCue> {
 }
 
 fn library_grid() -> Vec<Beat> {
-    vec![Beat { beat_number: 1, tempo_x100: 12800, time_ms: 0 }, Beat { beat_number: 2, tempo_x100: 12800, time_ms: 469 }]
+    vec![
+        Beat { beat_number: 1, tempo_x100: 12800, time_ms: 0 },
+        Beat { beat_number: 2, tempo_x100: 12800, time_ms: 469 },
+    ]
 }
 
 fn track(root: &Path, id: u64) -> SourceTrack {
@@ -49,7 +54,11 @@ fn playlist(id: u64, indices: &[usize]) -> SourcePlaylist {
     SourcePlaylist { id, name: format!("Playlist {id}"), track_indices: indices.to_vec(), ..Default::default() }
 }
 
-fn sync(root: &Path, tracks: &[SourceTrack], playlists: &[SourcePlaylist]) -> rb_usb::engine::Result<rb_usb::engine::ExportReport> {
+fn sync(
+    root: &Path,
+    tracks: &[SourceTrack],
+    playlists: &[SourcePlaylist],
+) -> rb_usb::engine::Result<rb_usb::engine::ExportReport> {
     export_full(
         root,
         tracks,
@@ -58,7 +67,10 @@ fn sync(root: &Path, tracks: &[SourceTrack], playlists: &[SourcePlaylist]) -> rb
         None,
         Some(&SyncSource {
             db_id: 123,
-            tree: playlists.iter().map(|p| rb_usb::engine::SyncNode { id: p.id, parent: p.parent_id, attribute: 0 }).collect(),
+            tree: playlists
+                .iter()
+                .map(|p| rb_usb::engine::SyncNode { id: p.id, parent: p.parent_id, attribute: 0 })
+                .collect(),
             automatic: false,
         }),
         &mut |_| {},
@@ -74,7 +86,10 @@ fn sync_with_decisions(
 ) -> rb_usb::engine::Result<rb_usb::engine::ExportReport> {
     let sync = SyncSource {
         db_id: 123,
-        tree: playlists.iter().map(|p| rb_usb::engine::SyncNode { id: p.id, parent: p.parent_id, attribute: 0 }).collect(),
+        tree: playlists
+            .iter()
+            .map(|p| rb_usb::engine::SyncNode { id: p.id, parent: p.parent_id, attribute: 0 })
+            .collect(),
         automatic: false,
     };
     export_cancellable(
@@ -89,7 +104,8 @@ fn sync_with_decisions(
 }
 
 fn edit(root: &Path, sql: &str) {
-    let conn = rusqlite::Connection::open(rb_usb::engine::export_root(root).join("rekordbox/exportLibrary.db")).unwrap();
+    let conn =
+        rusqlite::Connection::open(rb_usb::engine::export_root(root).join("rekordbox/exportLibrary.db")).unwrap();
     conn.pragma_update(None, "cipher", "sqlcipher").unwrap();
     conn.pragma_update(None, "legacy", 4).unwrap();
     conn.pragma_update(None, "key", rb_onelibrary::key::passphrase().unwrap()).unwrap();
@@ -208,7 +224,10 @@ fn an_export_replaces_onelibrary_cue_rows_added_on_a_player_for_an_exported_trac
     // export would replace. Import the cues in rekordbox first."
     sync(usb.path(), &[t], &[playlist(10, &[0])]).unwrap();
 
-    let db = rb_onelibrary::ExportLibrary::open_read_only(&rb_usb::engine::export_root(usb.path()).join("rekordbox/exportLibrary.db")).unwrap();
+    let db = rb_onelibrary::ExportLibrary::open_read_only(
+        &rb_usb::engine::export_root(usb.path()).join("rekordbox/exportLibrary.db"),
+    )
+    .unwrap();
     let mut q = db.connection().prepare("SELECT inUsec FROM cue WHERE content_id=1 ORDER BY inUsec").unwrap();
     let times: Vec<i64> = q.query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect();
     assert_eq!(times, [1_000_000, 3_000_000], "the library's cue rows win on export");
@@ -224,13 +243,21 @@ fn a_sync_requires_explicit_discard_before_dropping_cue_rows_on_a_removed_track(
     sync(usb.path(), &tracks, &[playlist(10, &[0, 1])]).unwrap();
     let manifest = Manifest::load(usb.path()).unwrap();
     let removed = manifest.tracks.iter().find(|t| t.library_id == 2).unwrap().export_id;
-    edit(usb.path(), &format!("INSERT INTO cue(content_id,kind,inUsec,cueComment) VALUES({removed},2,7000000,'set on the CDJ')"));
+    edit(
+        usb.path(),
+        &format!("INSERT INTO cue(content_id,kind,inUsec,cueComment) VALUES({removed},2,7000000,'set on the CDJ')"),
+    );
     let before = rb_usb::engine::snapshot::Snapshot::read(usb.path()).unwrap();
 
     let playlists = [playlist(10, &[0])];
-    let sync = SyncSource { db_id: 123, tree: vec![rb_usb::engine::SyncNode { id: 10, parent: 0, attribute: 0 }], automatic: false };
+    let sync = SyncSource {
+        db_id: 123,
+        tree: vec![rb_usb::engine::SyncNode { id: 10, parent: 0, attribute: 0 }],
+        automatic: false,
+    };
     let options = ExportOptions { sync: Some(&sync), ..Default::default() };
-    let inspection = rb_usb::engine::review::inspect_volume(usb.path(), &tracks[..1], &playlists, &[], &options).unwrap();
+    let inspection =
+        rb_usb::engine::review::inspect_volume(usb.path(), &tracks[..1], &playlists, &[], &options).unwrap();
     let conflict = inspection.diagnostics.iter().find(|item| item.kind == ConflictKind::CueGridChanged).unwrap();
     assert_eq!(conflict.severity, Severity::DecisionRequired);
     assert_eq!(conflict.allowed_resolutions, [Resolution::DiscardDeviceEdits]);
@@ -238,7 +265,10 @@ fn a_sync_requires_explicit_discard_before_dropping_cue_rows_on_a_removed_track(
     assert!(matches!(unresolved, Err(rb_usb::engine::ExportError::ReviewRequired(_))), "{unresolved:?}");
     assert_eq!(rb_usb::engine::snapshot::Snapshot::read(usb.path()).unwrap(), before);
 
-    let decisions = Decisions { token: inspection.token, resolutions: [(conflict.id.clone(), Resolution::DiscardDeviceEdits)].into() };
+    let decisions = Decisions {
+        token: inspection.token,
+        resolutions: [(conflict.id.clone(), Resolution::DiscardDeviceEdits)].into(),
+    };
     sync_with_decisions(usb.path(), &tracks[..1], &playlists, Some(&decisions), &mut |_| {}).unwrap();
     assert!(verify(usb.path()).unwrap().is_ok());
 }
@@ -365,11 +395,18 @@ fn removed_track_cue_review_blocks_before_copy_and_accepts_explicit_discard() {
     sync(usb.path(), &tracks[..2], &[playlist(10, &[0, 1])]).unwrap();
     let manifest = Manifest::load(usb.path()).unwrap();
     let removed = manifest.tracks.iter().find(|t| t.library_id == 2).unwrap().export_id;
-    edit(usb.path(), &format!("INSERT INTO cue(content_id,kind,inUsec,cueComment) VALUES({removed},2,7000000,'set on the CDJ')"));
+    edit(
+        usb.path(),
+        &format!("INSERT INTO cue(content_id,kind,inUsec,cueComment) VALUES({removed},2,7000000,'set on the CDJ')"),
+    );
 
     let selected = [tracks[0].clone(), tracks[2].clone()];
     let playlists = [playlist(10, &[0, 1])];
-    let sync = SyncSource { db_id: 123, tree: vec![rb_usb::engine::SyncNode { id: 10, parent: 0, attribute: 0 }], automatic: false };
+    let sync = SyncSource {
+        db_id: 123,
+        tree: vec![rb_usb::engine::SyncNode { id: 10, parent: 0, attribute: 0 }],
+        automatic: false,
+    };
     let options = ExportOptions { sync: Some(&sync), ..Default::default() };
     let inspection = rb_usb::engine::review::inspect_volume(usb.path(), &selected, &playlists, &[], &options).unwrap();
     let conflict = inspection.diagnostics.iter().find(|item| item.kind == ConflictKind::CueGridChanged).unwrap();
@@ -381,7 +418,10 @@ fn removed_track_cue_review_blocks_before_copy_and_accepts_explicit_discard() {
     assert!(matches!(result, Err(rb_usb::engine::ExportError::ReviewRequired(_))), "{result:?}");
     assert!(!stages.contains(&"copying"), "refused only after copying: {stages:?}");
 
-    let decisions = Decisions { token: inspection.token, resolutions: [(conflict.id.clone(), Resolution::DiscardDeviceEdits)].into() };
+    let decisions = Decisions {
+        token: inspection.token,
+        resolutions: [(conflict.id.clone(), Resolution::DiscardDeviceEdits)].into(),
+    };
     sync_with_decisions(usb.path(), &selected, &playlists, Some(&decisions), &mut |_| {}).unwrap();
     assert!(verify(usb.path()).unwrap().is_ok());
 }

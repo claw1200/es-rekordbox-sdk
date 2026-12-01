@@ -32,11 +32,9 @@ fn track(dir: &std::path::Path, n: u32, title: &str, artist: &str) -> SourceTrac
 fn writes_a_tree_a_player_can_browse() {
     let src = tempfile::tempdir().unwrap();
     let dest = common::stick();
-    let tracks = vec![
-        track(src.path(), 1, "All U Need", "TRIODE"),
-        track(src.path(), 2, "The Abyss", "ARTBAT"),
-    ];
-    let playlists = vec![SourcePlaylist { name: "Melodic Vox".into(), track_indices: vec![0, 1], ..Default::default() }];
+    let tracks = vec![track(src.path(), 1, "All U Need", "TRIODE"), track(src.path(), 2, "The Abyss", "ARTBAT")];
+    let playlists =
+        vec![SourcePlaylist { name: "Melodic Vox".into(), track_indices: vec![0, 1], ..Default::default() }];
 
     let report = export(dest.path(), &tracks, &playlists).unwrap();
     assert_eq!(report.tracks, 2);
@@ -69,10 +67,7 @@ fn hfs_export_uses_hidden_filesystem_and_database_paths() {
         &tracks,
         &[],
         &[],
-        &rb_usb::engine::ExportOptions {
-            root: Some(rb_usb::engine::ExportRoot::Hidden),
-            ..Default::default()
-        },
+        &rb_usb::engine::ExportOptions { root: Some(rb_usb::engine::ExportRoot::Hidden), ..Default::default() },
         &mut |_| {},
     )
     .unwrap();
@@ -123,12 +118,13 @@ fn verification_rejects_player_incompatible_records_and_sync_repairs_them() {
     let mut t = track(src.path(), 1, "Kept", "Artist");
     t.id = 1;
     let tracks = vec![t];
-    let playlists = vec![SourcePlaylist {
-        id: 1, name: "Playlist".into(), track_indices: vec![0], ..Default::default()
-    }];
+    let playlists =
+        vec![SourcePlaylist { id: 1, name: "Playlist".into(), track_indices: vec![0], ..Default::default() }];
     export(dest.path(), &tracks, &playlists).unwrap();
     let path = dest.path().join("PIONEER/rekordbox/export.pdb");
-    for (field, message) in [(0, "record subtype"), (0x56, "record trailer"), (0x5a, "audio format"), (0x5c, "record trailer")] {
+    for (field, message) in
+        [(0, "record subtype"), (0x56, "record trailer"), (0x5a, "audio format"), (0x5c, "record trailer")]
+    {
         let mut bytes = std::fs::read(&path).unwrap();
         let parsed = rb_pdb::Pdb::parse(&bytes).unwrap();
         let offset = parsed.rows(parsed.table(rb_pdb::PageType::Tracks).unwrap())[0].offset;
@@ -160,10 +156,7 @@ fn every_export_carries_rekordboxs_eight_colours() {
     let pdb = rb_pdb::Pdb::parse(&bytes).unwrap();
     let colors = pdb.named_rows(pdb.table(rb_pdb::PageType::Colors).unwrap());
     let names: Vec<String> = colors.into_iter().map(|c| c.name).collect();
-    assert_eq!(
-        names,
-        vec!["Pink", "Red", "Orange", "Yellow", "Green", "Aqua", "Blue", "Purple"]
-    );
+    assert_eq!(names, vec!["Pink", "Red", "Orange", "Yellow", "Green", "Aqua", "Blue", "Purple"]);
 }
 
 #[test]
@@ -197,9 +190,8 @@ fn names_that_fat32_cannot_hold_are_made_safe() {
 fn a_large_export_keeps_every_track_and_playlist_entry() {
     let src = tempfile::tempdir().unwrap();
     let dest = common::stick();
-    let tracks: Vec<SourceTrack> = (1..=300)
-        .map(|i| track(src.path(), i, &format!("Track {i:03}"), &format!("Artist {}", i % 20)))
-        .collect();
+    let tracks: Vec<SourceTrack> =
+        (1..=300).map(|i| track(src.path(), i, &format!("Track {i:03}"), &format!("Artist {}", i % 20))).collect();
     let playlists = vec![
         SourcePlaylist { name: "All".into(), track_indices: (0..300).collect(), ..Default::default() },
         SourcePlaylist { name: "First ten".into(), track_indices: (0..10).collect(), ..Default::default() },
@@ -228,7 +220,8 @@ fn every_export_pdb_page_keeps_rekordboxs_write_record_on_the_page() {
     let src = tempfile::tempdir().unwrap();
     let dest = common::stick();
     let tracks: Vec<SourceTrack> = (1..=300).map(|i| track(src.path(), i, &format!("Track {i:03}"), "A")).collect();
-    let playlists = vec![SourcePlaylist { name: "All".into(), track_indices: (0..300).collect(), ..Default::default() }];
+    let playlists =
+        vec![SourcePlaylist { name: "All".into(), track_indices: (0..300).collect(), ..Default::default() }];
     export(dest.path(), &tracks, &playlists).unwrap();
 
     let bytes = std::fs::read(dest.path().join("PIONEER/rekordbox/export.pdb")).unwrap();
@@ -291,10 +284,8 @@ fn an_export_carries_a_readable_export_library_beside_the_pdb() {
     // A player never opens this file; rekordbox does, to read a stick back.
     let dir = tempfile::tempdir().unwrap();
     let source = tempfile::tempdir().unwrap();
-    let tracks = vec![
-        track(source.path(), 1, "The Abyss", "ARTBAT"),
-        track(source.path(), 2, "Take Me Home", "MORTEN"),
-    ];
+    let tracks =
+        vec![track(source.path(), 1, "The Abyss", "ARTBAT"), track(source.path(), 2, "Take Me Home", "MORTEN")];
     let playlists = vec![rb_usb::engine::SourcePlaylist {
         name: "Friday".to_owned(),
         track_indices: vec![1, 0],
@@ -318,15 +309,12 @@ fn an_export_carries_a_readable_export_library_beside_the_pdb() {
         .connection()
         .prepare("SELECT content_id FROM playlist_content WHERE playlist_id = 1 ORDER BY sequenceNo")
         .unwrap();
-    let order: Vec<i64> =
-        stmt.query_map([], |r| r.get(0)).unwrap().filter_map(Result::ok).collect();
+    let order: Vec<i64> = stmt.query_map([], |r| r.get(0)).unwrap().filter_map(Result::ok).collect();
     assert_eq!(order, vec![2, 1]);
 
     // And a path in one is the same path as in the other.
-    let audio: String = db
-        .connection()
-        .query_row("SELECT path FROM content WHERE content_id = 1", [], |r| r.get(0))
-        .unwrap();
+    let audio: String =
+        db.connection().query_row("SELECT path FROM content WHERE content_id = 1", [], |r| r.get(0)).unwrap();
     assert!(audio.starts_with("/Contents/"), "{audio}");
     assert!(dir.path().join(audio.trim_start_matches('/')).exists(), "{audio} is not on the stick");
 }
@@ -400,7 +388,10 @@ fn the_pdb_property_row_names_the_stick_and_keeps_its_background_colour() {
 #[test]
 fn a_blank_stick_is_given_the_database_folders_rekordbox_creates_on_connect() {
     let stick = common::stick();
-    assert!(rb_usb::engine::create_library(stick.path(), None, &[], None).expect("create"), "a blank stick gets a database");
+    assert!(
+        rb_usb::engine::create_library(stick.path(), None, &[], None).expect("create"),
+        "a blank stick gets a database"
+    );
     assert!(stick.path().join("PIONEER/rekordbox/export.pdb").is_file());
     assert!(stick.path().join("PIONEER/rekordbox/exportLibrary.db").is_file());
     assert!(stick.path().join("PIONEER/USBANLZ").is_dir());
@@ -410,16 +401,35 @@ fn a_blank_stick_is_given_the_database_folders_rekordbox_creates_on_connect() {
     let pdb = rb_pdb::Pdb::parse(&bytes).expect("parses");
     // The twenty tables rekordbox writes, in its order, with the constant
     // rows in place and nothing in the ones the library fills.
-    let types: Vec<u32> = pdb.tables.iter().map(|t| match t.page_type {
-        rb_pdb::PageType::Other(v) => v,
-        known => (0..20).find(|&v| rb_pdb::PageType::name(known) == rb_pdb::PageType::name(match v {
-            0 => rb_pdb::PageType::Tracks, 1 => rb_pdb::PageType::Genres, 2 => rb_pdb::PageType::Artists,
-            3 => rb_pdb::PageType::Albums, 4 => rb_pdb::PageType::Labels, 5 => rb_pdb::PageType::Keys,
-            6 => rb_pdb::PageType::Colors, 7 => rb_pdb::PageType::PlaylistTree, 8 => rb_pdb::PageType::PlaylistEntries,
-            13 => rb_pdb::PageType::Artwork, 16 => rb_pdb::PageType::Columns, 17 => rb_pdb::PageType::Categories,
-            18 => rb_pdb::PageType::Sorts, 19 => rb_pdb::PageType::Property, other => rb_pdb::PageType::Other(other),
-        })).unwrap_or(u32::MAX),
-    }).collect();
+    let types: Vec<u32> = pdb
+        .tables
+        .iter()
+        .map(|t| match t.page_type {
+            rb_pdb::PageType::Other(v) => v,
+            known => (0..20)
+                .find(|&v| {
+                    rb_pdb::PageType::name(known)
+                        == rb_pdb::PageType::name(match v {
+                            0 => rb_pdb::PageType::Tracks,
+                            1 => rb_pdb::PageType::Genres,
+                            2 => rb_pdb::PageType::Artists,
+                            3 => rb_pdb::PageType::Albums,
+                            4 => rb_pdb::PageType::Labels,
+                            5 => rb_pdb::PageType::Keys,
+                            6 => rb_pdb::PageType::Colors,
+                            7 => rb_pdb::PageType::PlaylistTree,
+                            8 => rb_pdb::PageType::PlaylistEntries,
+                            13 => rb_pdb::PageType::Artwork,
+                            16 => rb_pdb::PageType::Columns,
+                            17 => rb_pdb::PageType::Categories,
+                            18 => rb_pdb::PageType::Sorts,
+                            19 => rb_pdb::PageType::Property,
+                            other => rb_pdb::PageType::Other(other),
+                        })
+                })
+                .unwrap_or(u32::MAX),
+        })
+        .collect();
     assert_eq!(types, (0..20).collect::<Vec<u32>>());
     let census = pdb.census();
     assert_eq!(census.get("tracks"), Some(&0));
@@ -430,7 +440,9 @@ fn a_blank_stick_is_given_the_database_folders_rekordbox_creates_on_connect() {
     assert_eq!(census.get("property"), Some(&1));
 
     // Its settings can be read and written like any stick's.
-    let settings = rb_onelibrary::settings::StickSettings::read(&stick.path().join("PIONEER/rekordbox/exportLibrary.db")).expect("settings");
+    let settings =
+        rb_onelibrary::settings::StickSettings::read(&stick.path().join("PIONEER/rekordbox/exportLibrary.db"))
+            .expect("settings");
     assert_eq!(settings.categories.len(), 22);
 
     // Asking again leaves what is there.
@@ -548,14 +560,28 @@ fn artwork_and_my_tags_go_to_the_stick_with_the_tracks() {
         SourceMyTag { id: 11, seq: 1, name: "Peak".into(), attribute: 0, parent: 1 },
         SourceMyTag { id: 12, seq: 2, name: "Warm-up".into(), attribute: 0, parent: 1 },
     ];
-    let playlists = vec![SourcePlaylist { device_id: 0, device_only: false, parent_id: 0, folder: false, id: 0, name: "Set".into(), track_indices: vec![0, 1, 2], entries_changed_ms: None }];
+    let playlists = vec![SourcePlaylist {
+        device_id: 0,
+        device_only: false,
+        parent_id: 0,
+        folder: false,
+        id: 0,
+        name: "Set".into(),
+        track_indices: vec![0, 1, 2],
+        entries_changed_ms: None,
+    }];
 
     let mut seen: Vec<(usize, usize)> = Vec::new();
     let mut files: Vec<(usize, usize)> = Vec::new();
     let report = export_full(dest.path(), &tracks, &playlists, &my_tags, None, None, &mut |p| {
-        if p.stage == "copying" && p.unit == "tracks" { seen.push((p.done, p.total)); }
-        if p.stage == "copying" && p.unit == "bytes" && files.last() != Some(&(p.tracks_done, p.tracks_total)) { files.push((p.tracks_done, p.tracks_total)); }
-    }).unwrap();
+        if p.stage == "copying" && p.unit == "tracks" {
+            seen.push((p.done, p.total));
+        }
+        if p.stage == "copying" && p.unit == "bytes" && files.last() != Some(&(p.tracks_done, p.tracks_total)) {
+            files.push((p.tracks_done, p.tracks_total));
+        }
+    })
+    .unwrap();
     assert_eq!(report.tracks, 3);
     assert_eq!(seen, vec![(0, 3), (1, 3), (2, 3)], "progress is reported per track");
     assert_eq!(files, vec![(0, 3), (1, 3), (2, 3)], "each file's byte progress names its place among the tracks");
@@ -578,20 +604,23 @@ fn artwork_and_my_tags_go_to_the_stick_with_the_tracks() {
         .map(|t| (t.title, t.artwork_id))
         .collect();
     by_title.sort();
-    assert_eq!(by_title, vec![("All U Need".to_string(), 1), ("No Cover".to_string(), 0), ("The Abyss".to_string(), 1)]);
+    assert_eq!(
+        by_title,
+        vec![("All U Need".to_string(), 1), ("No Cover".to_string(), 0), ("The Abyss".to_string(), 1)]
+    );
 
     // And exportLibrary.db carries the image, every tag, and the memberships
     // of the tags that exist.
-    let lib = rb_onelibrary::ExportLibrary::open_read_only(&dest.path().join("PIONEER/rekordbox/exportLibrary.db")).unwrap();
+    let lib =
+        rb_onelibrary::ExportLibrary::open_read_only(&dest.path().join("PIONEER/rekordbox/exportLibrary.db")).unwrap();
     assert_eq!(lib.count("image").unwrap(), 1);
     assert_eq!(lib.count("myTag").unwrap(), 3);
     assert_eq!(lib.count("myTag_content").unwrap(), 3);
-    let with_image: i64 = lib
-        .connection()
-        .query_row("SELECT COUNT(*) FROM content WHERE image_id = 1", [], |r| r.get(0))
-        .unwrap();
+    let with_image: i64 =
+        lib.connection().query_row("SELECT COUNT(*) FROM content WHERE image_id = 1", [], |r| r.get(0)).unwrap();
     assert_eq!(with_image, 2);
-    let path: String = lib.connection().query_row("SELECT path FROM image WHERE image_id = 1", [], |r| r.get(0)).unwrap();
+    let path: String =
+        lib.connection().query_row("SELECT path FROM image WHERE image_id = 1", [], |r| r.get(0)).unwrap();
     assert_eq!(path, "/PIONEER/Artwork/00001/a1.jpg");
 
     // exportExt.pdb lists the tags and, in its type-4 table, the same
@@ -615,10 +644,8 @@ fn artwork_and_my_tags_go_to_the_stick_with_the_tracks() {
     let mut expected = vec![(11, id_of("All U Need")), (12, id_of("All U Need")), (12, id_of("The Abyss"))];
     expected.sort_unstable();
     assert_eq!(memberships, expected);
-    let lib_memberships: i64 = lib
-        .connection()
-        .query_row("SELECT COUNT(*) FROM myTag_content", [], |r| r.get(0))
-        .unwrap();
+    let lib_memberships: i64 =
+        lib.connection().query_row("SELECT COUNT(*) FROM myTag_content", [], |r| r.get(0)).unwrap();
     assert_eq!(usize::try_from(lib_memberships).unwrap(), memberships.len(), "both databases agree");
 
     // A second export finds the artwork in place and writes none again.
@@ -641,7 +668,8 @@ fn artwork_without_the_library_sizes_is_copied_as_it_is_and_folders_hold_twenty(
         t.artwork = Some(image);
         tracks.push(t);
     }
-    let playlists = vec![SourcePlaylist { id: 0, name: "Set".into(), track_indices: (0..21).collect(), ..Default::default() }];
+    let playlists =
+        vec![SourcePlaylist { id: 0, name: "Set".into(), track_indices: (0..21).collect(), ..Default::default() }];
     let report = export_full(dest.path(), &tracks, &playlists, &[], None, None, &mut |_| {}).unwrap();
     assert_eq!(report.artwork_files, 84);
     // 1–19 in the first folder, 20 and 21 in the second, as rekordbox lays
@@ -660,7 +688,16 @@ fn a_track_that_cannot_be_read_is_left_out_and_the_rest_is_published() {
     let src = tempfile::tempdir().unwrap();
     let dest = common::stick();
     let mut tracks = vec![track(src.path(), 1, "First", "Artist"), track(src.path(), 2, "Second", "Artist")];
-    let playlists = vec![SourcePlaylist { device_id: 0, device_only: false, parent_id: 0, folder: false, id: 1, name: "Set".into(), track_indices: vec![0, 1], entries_changed_ms: None }];
+    let playlists = vec![SourcePlaylist {
+        device_id: 0,
+        device_only: false,
+        parent_id: 0,
+        folder: false,
+        id: 1,
+        name: "Set".into(),
+        track_indices: vec![0, 1],
+        entries_changed_ms: None,
+    }];
     export(dest.path(), &tracks, &playlists).unwrap();
     // The first track stages a replacement; reading the second fails.
     std::fs::write(&tracks[0].source_path, vec![9; 4096]).unwrap();
@@ -674,7 +711,7 @@ fn a_track_that_cannot_be_read_is_left_out_and_the_rest_is_published() {
 
 #[test]
 fn compatibility_conversion_reuses_outputs_updates_paths_and_can_be_disabled() {
-    use rb_usb::engine::{CompatibilityFormat, ExportOptions, export_with_options};
+    use rb_usb::engine::{export_with_options, CompatibilityFormat, ExportOptions};
     let src = tempfile::tempdir().unwrap();
     let dest = common::stick();
     let source = src.path().join("source.flac");
@@ -684,9 +721,14 @@ fn compatibility_conversion_reuses_outputs_updates_paths_and_can_be_disabled() {
     let mut builder = rb_anlz::AnlzBuilder::new();
     builder.path("/original.flac").beat_grid(&beats);
     let tracks = vec![SourceTrack {
-        id: 71, source_path: source.clone(), title: "Conversion".into(), artist: "Test".into(),
-        sample_rate: 96000, file_size: original.len() as u64,
-        analysis: vec![("DAT".into(), builder.finish())], ..Default::default()
+        id: 71,
+        source_path: source.clone(),
+        title: "Conversion".into(),
+        artist: "Test".into(),
+        sample_rate: 96000,
+        file_size: original.len() as u64,
+        analysis: vec![("DAT".into(), builder.finish())],
+        ..Default::default()
     }];
     let playlists = vec![SourcePlaylist { id: 1, name: "Set".into(), track_indices: vec![0], ..Default::default() }];
     let mut previous_audio = None;
@@ -697,8 +739,15 @@ fn compatibility_conversion_reuses_outputs_updates_paths_and_can_be_disabled() {
         (Some(CompatibilityFormat::Mp3), "mp3", 320),
         (None, "flac", 0),
     ] {
-        let report = export_with_options(dest.path(), &tracks, &playlists, &[],
-            &ExportOptions { compatibility, ..Default::default() }, &mut |_| {}).unwrap();
+        let report = export_with_options(
+            dest.path(),
+            &tracks,
+            &playlists,
+            &[],
+            &ExportOptions { compatibility, ..Default::default() },
+            &mut |_| {},
+        )
+        .unwrap();
         assert_eq!(report.tracks, 1);
         assert_eq!(report.reused, 0);
         let manifest = rb_usb::engine::Manifest::load(dest.path()).unwrap();
@@ -707,31 +756,59 @@ fn compatibility_conversion_reuses_outputs_updates_paths_and_can_be_disabled() {
         let audio = dest.path().join(entry.audio.trim_start_matches('/'));
         assert_eq!(audio.extension().unwrap(), ext);
         assert!(audio.is_file());
-        if let Some(old) = previous_audio.replace(audio.clone()) { assert!(!old.exists()); }
-        let anlz = rb_anlz::Anlz::read(&dest.path().join(entry.anlz_dir.trim_start_matches('/')).join("ANLZ0000.DAT")).unwrap();
+        if let Some(old) = previous_audio.replace(audio.clone()) {
+            assert!(!old.exists());
+        }
+        let anlz = rb_anlz::Anlz::read(&dest.path().join(entry.anlz_dir.trim_start_matches('/')).join("ANLZ0000.DAT"))
+            .unwrap();
         assert_eq!(anlz.beat_grid().unwrap(), beats);
-        if compatibility.is_some() { assert_eq!(anlz.path().as_deref(), Some(entry.audio.as_str())); }
+        if compatibility.is_some() {
+            assert_eq!(anlz.path().as_deref(), Some(entry.audio.as_str()));
+        }
         let pdb_bytes = std::fs::read(dest.path().join("PIONEER/rekordbox/export.pdb")).unwrap();
         let pdb = rb_pdb::Pdb::parse(&pdb_bytes).unwrap();
         let rows = pdb.track_rows(pdb.table(rb_pdb::PageType::Tracks).unwrap());
         let raw = pdb.rows(pdb.table(rb_pdb::PageType::Tracks).unwrap())[0];
-        assert_eq!(pdb.u2_at(raw, 0x5a), match ext { "wav" => 11, "aiff" => 12, "mp3" => 1, "flac" => 5, _ => unreachable!() },
-            "the CDJ format must describe the exported audio, including conversion");
+        assert_eq!(
+            pdb.u2_at(raw, 0x5a),
+            match ext {
+                "wav" => 11,
+                "aiff" => 12,
+                "mp3" => 1,
+                "flac" => 5,
+                _ => unreachable!(),
+            },
+            "the CDJ format must describe the exported audio, including conversion"
+        );
         assert_eq!(rows[0].file_path, entry.audio);
         assert_eq!(rows[0].sample_rate, if compatibility.is_some() { 44100 } else { 96000 });
         assert_eq!(rows[0].bitrate, bitrate);
         assert_eq!(u64::from(rows[0].file_size), std::fs::metadata(&audio).unwrap().len());
         assert!(verify(dest.path()).unwrap().is_ok());
-        let again = export_with_options(dest.path(), &tracks, &playlists, &[],
-            &ExportOptions { compatibility, ..Default::default() }, &mut |_| {}).unwrap();
+        let again = export_with_options(
+            dest.path(),
+            &tracks,
+            &playlists,
+            &[],
+            &ExportOptions { compatibility, ..Default::default() },
+            &mut |_| {},
+        )
+        .unwrap();
         assert_eq!((again.reused, again.bytes_copied, again.analysis_files), (1, 0, 0));
         if compatibility.is_some() {
             let valid = std::fs::read(&audio).unwrap();
             let mut changed = valid.clone();
             *changed.last_mut().unwrap() ^= 1;
             std::fs::write(&audio, changed).unwrap();
-            let repaired = export_with_options(dest.path(), &tracks, &playlists, &[],
-                &ExportOptions { compatibility, ..Default::default() }, &mut |_| {}).unwrap();
+            let repaired = export_with_options(
+                dest.path(),
+                &tracks,
+                &playlists,
+                &[],
+                &ExportOptions { compatibility, ..Default::default() },
+                &mut |_| {},
+            )
+            .unwrap();
             assert_eq!(repaired.reused, 0, "edited USB audio must not be reused");
             assert_eq!(std::fs::read(&audio).unwrap(), valid);
         }
@@ -739,8 +816,15 @@ fn compatibility_conversion_reuses_outputs_updates_paths_and_can_be_disabled() {
     }
     // A track that cannot be converted is left out; the export still verifies.
     std::fs::write(&source, b"broken flac").unwrap();
-    let report = export_with_options(dest.path(), &tracks, &playlists, &[],
-        &ExportOptions { compatibility: Some(CompatibilityFormat::Wav), ..Default::default() }, &mut |_| {}).unwrap();
+    let report = export_with_options(
+        dest.path(),
+        &tracks,
+        &playlists,
+        &[],
+        &ExportOptions { compatibility: Some(CompatibilityFormat::Wav), ..Default::default() },
+        &mut |_| {},
+    )
+    .unwrap();
     assert_eq!(report.failed.len(), 1, "{:?}", report.failed);
     assert!(verify(dest.path()).unwrap().is_ok());
 }
@@ -752,14 +836,24 @@ fn compatibility_does_not_reencode_already_compatible_audio() {
     let source = src.path().join("compatible.wav");
     rb_audio::compatibility::convert(
         &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../rb-audio/tests/fixtures/stereo-96k.flac"),
-        &source, rb_audio::compatibility::Format::Wav,
-    ).unwrap();
+        &source,
+        rb_audio::compatibility::Format::Wav,
+    )
+    .unwrap();
     let original = std::fs::read(&source).unwrap();
     let tracks = vec![SourceTrack { source_path: source, title: "Compatible".into(), ..Default::default() }];
-    rb_usb::engine::export_with_options(dest.path(), &tracks, &[], &[],
-        &rb_usb::engine::ExportOptions { compatibility: Some(rb_usb::engine::CompatibilityFormat::Mp3), ..Default::default() },
+    rb_usb::engine::export_with_options(
+        dest.path(),
+        &tracks,
+        &[],
+        &[],
+        &rb_usb::engine::ExportOptions {
+            compatibility: Some(rb_usb::engine::CompatibilityFormat::Mp3),
+            ..Default::default()
+        },
         &mut |_| {},
-    ).unwrap();
+    )
+    .unwrap();
     let manifest = rb_usb::engine::Manifest::load(dest.path()).unwrap();
     assert!(manifest.tracks[0].conversion.is_empty());
     assert!(manifest.tracks[0].audio.ends_with(".wav"));
@@ -774,39 +868,61 @@ fn exports_cues_metadata_and_all_companions_and_repairs_a_missing_ext() {
     let mut t = track(src.path(), 1, "Complete", "Artist");
     t.id = 11;
     t.metadata = rb_model::ExportMetadata {
-        track_number: 7, disc_number: 2, bit_depth: 24, play_count: 42,
-        analysed: 105, hot_cue_auto_load: true, ..Default::default()
+        track_number: 7,
+        disc_number: 2,
+        bit_depth: 24,
+        play_count: 42,
+        analysed: 105,
+        hot_cue_auto_load: true,
+        ..Default::default()
     };
     t.cues = Some(vec![
         ExportCue { kind: 1, time_ms: 1000, color_code: 46, comment: "Drop".into(), ..Default::default() },
         ExportCue { kind: 5, time_ms: 2000, ..Default::default() },
         ExportCue { time_ms: 3000, loop_time_ms: Some(5000), ..Default::default() },
     ]);
-    let dat = rb_anlz::AnlzBuilder::new().path("?/library.mp3")
-        .beat_grid(&[rb_anlz::Beat {beat_number:1,tempo_x100:12800,time_ms:0}])
-        .raw(rb_model::FourCc::new(b"PWAV"), vec![0;8], vec![1,2,3]).finish();
-    let ext = rb_anlz::AnlzBuilder::new().path("?/library.mp3")
-        .raw(rb_model::FourCc::new(b"PWV3"), vec![0;12], vec![4,5,6]).finish();
-    t.analysis = vec![("DAT".into(),dat),("EXT".into(),ext),("2EX".into(),rb_anlz::AnlzBuilder::new().path("?/library.mp3").finish())];
+    let dat = rb_anlz::AnlzBuilder::new()
+        .path("?/library.mp3")
+        .beat_grid(&[rb_anlz::Beat { beat_number: 1, tempo_x100: 12800, time_ms: 0 }])
+        .raw(rb_model::FourCc::new(b"PWAV"), vec![0; 8], vec![1, 2, 3])
+        .finish();
+    let ext = rb_anlz::AnlzBuilder::new()
+        .path("?/library.mp3")
+        .raw(rb_model::FourCc::new(b"PWV3"), vec![0; 12], vec![4, 5, 6])
+        .finish();
+    t.analysis = vec![
+        ("DAT".into(), dat),
+        ("EXT".into(), ext),
+        ("2EX".into(), rb_anlz::AnlzBuilder::new().path("?/library.mp3").finish()),
+    ];
     export(dest.path(), &[t.clone()], &[]).unwrap();
     let check = verify(dest.path()).unwrap();
     assert!(check.is_ok(), "{:?}", check.errors);
-    assert_eq!((check.overview_waveforms,check.detail_waveforms,check.beat_grids,check.hot_cues,check.memory_cues),(1,1,1,2,1));
+    assert_eq!(
+        (check.overview_waveforms, check.detail_waveforms, check.beat_grids, check.hot_cues, check.memory_cues),
+        (1, 1, 1, 2, 1)
+    );
     let manifest = rb_usb::engine::Manifest::load(dest.path()).unwrap();
     let saved = &manifest.tracks[0];
     let ext = dest.path().join(saved.anlz_dir.trim_start_matches('/')).join("ANLZ0000.EXT");
     let parsed = rb_anlz::Anlz::read(&ext).unwrap();
-    assert_eq!(parsed.path().as_deref(),Some(saved.audio.as_str()));
-    assert_eq!(parsed.waveform(b"PWV3").unwrap().1, &[4,5,6]);
-    let db = rb_onelibrary::ExportLibrary::open_read_only(&dest.path().join("PIONEER/rekordbox/exportLibrary.db")).unwrap();
-    let metadata: (i64,i64,i64,i64,i64,i64) = db.connection().query_row("SELECT trackNo,discNo,bitDepth,djPlayCount,analysedBits,isHotCueAutoLoadOn FROM content",[],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?,r.get(4)?,r.get(5)?))).unwrap();
-    assert_eq!(metadata,(7,2,24,42,41,1));
+    assert_eq!(parsed.path().as_deref(), Some(saved.audio.as_str()));
+    assert_eq!(parsed.waveform(b"PWV3").unwrap().1, &[4, 5, 6]);
+    let db =
+        rb_onelibrary::ExportLibrary::open_read_only(&dest.path().join("PIONEER/rekordbox/exportLibrary.db")).unwrap();
+    let metadata: (i64, i64, i64, i64, i64, i64) = db
+        .connection()
+        .query_row("SELECT trackNo,discNo,bitDepth,djPlayCount,analysedBits,isHotCueAutoLoadOn FROM content", [], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?))
+        })
+        .unwrap();
+    assert_eq!(metadata, (7, 2, 24, 42, 41, 1));
     let bytes = std::fs::read(dest.path().join("PIONEER/rekordbox/export.pdb")).unwrap();
     let pdb = rb_pdb::Pdb::parse(&bytes).unwrap();
     let row = pdb.rows(pdb.table(rb_pdb::PageType::Tracks).unwrap())[0];
     assert_eq!(pdb.string_ref(row, 0x5e + 7 * 2), "ON");
-    let count:i64 = db.connection().query_row("SELECT count(*) FROM cue",[],|r|r.get(0)).unwrap();
-    assert_eq!(count,3);
+    let count: i64 = db.connection().query_row("SELECT count(*) FROM cue", [], |r| r.get(0)).unwrap();
+    assert_eq!(count, 3);
     drop(db);
     let mut corrupted = bytes;
     let empty_string = corrupted[row.offset + 0x5e..row.offset + 0x60].to_vec();
@@ -816,7 +932,7 @@ fn exports_cues_metadata_and_all_companions_and_repairs_a_missing_ext() {
     export(dest.path(), &[t.clone()], &[]).unwrap();
     assert!(verify(dest.path()).unwrap().is_ok());
     std::fs::remove_file(&ext).unwrap();
-    assert!(verify(dest.path()).unwrap().errors.iter().any(|e|e.contains("Missing exported analysis companion")));
+    assert!(verify(dest.path()).unwrap().errors.iter().any(|e| e.contains("Missing exported analysis companion")));
     export(dest.path(), &[t.clone()], &[]).unwrap();
     assert!(verify(dest.path()).unwrap().is_ok());
     t.cues = Some(Vec::new());
@@ -824,7 +940,7 @@ fn exports_cues_metadata_and_all_companions_and_repairs_a_missing_ext() {
     export(dest.path(), &[t], &[]).unwrap();
     let check = verify(dest.path()).unwrap();
     assert!(check.is_ok(), "{:?}", check.errors);
-    assert_eq!((check.hot_cues,check.memory_cues),(0,0));
+    assert_eq!((check.hot_cues, check.memory_cues), (0, 0));
 }
 
 #[test]
@@ -836,7 +952,8 @@ fn an_export_brings_an_old_pwv2_into_the_range_players_accept() {
     let src = tempfile::tempdir().unwrap();
     let dest = common::stick();
     let mut t = track(src.path(), 1, "Old Analysis", "Artist");
-    let dat = rb_anlz::AnlzBuilder::new().path("?/library.mp3")
+    let dat = rb_anlz::AnlzBuilder::new()
+        .path("?/library.mp3")
         .beat_grid(&[rb_anlz::Beat { beat_number: 1, tempo_x100: 12800, time_ms: 0 }])
         .waveform_preview(b"PWAV", &[0xa2, 0xe5, 0x03, 0x20])
         .waveform_preview(b"PWV2", &[0x48, 0xef, 0x00, 0x0f])
@@ -855,7 +972,7 @@ fn a_firmware_path_hash_collision_keeps_both_analysis_bundles() {
     let src = tempfile::tempdir().unwrap();
     let dest = common::stick();
     let mut tracks = Vec::new();
-    for number in [890,7142] {
+    for number in [890, 7142] {
         let mut t = track(src.path(), number, "Collision", "Artist");
         let path = src.path().join(format!("collision-{number}.mp3"));
         std::fs::rename(&t.source_path, &path).unwrap();
@@ -865,12 +982,12 @@ fn a_firmware_path_hash_collision_keeps_both_analysis_bundles() {
     }
     export(dest.path(), &tracks, &[]).unwrap();
     let before = rb_usb::engine::Manifest::load(dest.path()).unwrap();
-    assert_ne!(before.tracks[0].anlz_dir,before.tracks[1].anlz_dir);
+    assert_ne!(before.tracks[0].anlz_dir, before.tracks[1].anlz_dir);
     assert!(before.tracks[0].anlz_dir.ends_with("0001C095"));
     let report = export(dest.path(), &tracks, &[]).unwrap();
-    assert_eq!(report.analysis_files,0);
+    assert_eq!(report.analysis_files, 0);
     let after = rb_usb::engine::Manifest::load(dest.path()).unwrap();
-    assert_eq!(before.tracks[1].audio,after.tracks[1].audio);
+    assert_eq!(before.tracks[1].audio, after.tracks[1].audio);
     assert!(verify(dest.path()).unwrap().is_ok());
 }
 
@@ -894,7 +1011,7 @@ fn a_track_with_more_text_than_a_pdb_row_holds_is_refused_by_name() {
 
 #[test]
 fn a_track_that_cannot_be_converted_is_reported_and_the_rest_still_sync() {
-    use rb_usb::engine::{CompatibilityFormat, ExportOptions, export_with_options};
+    use rb_usb::engine::{export_with_options, CompatibilityFormat, ExportOptions};
     let src = tempfile::tempdir().unwrap();
     let dest = common::stick();
     let flac = include_bytes!("../../rb-audio/tests/fixtures/stereo-96k.flac");
@@ -906,12 +1023,26 @@ fn a_track_that_cannot_be_converted_is_reported_and_the_rest_still_sync() {
     ] {
         let path = src.path().join(format!("{id}.flac"));
         std::fs::write(&path, bytes).unwrap();
-        tracks.push(SourceTrack { id, source_path: path, title: title.into(), artist: "A".into(), ..Default::default() });
+        tracks.push(SourceTrack {
+            id,
+            source_path: path,
+            title: title.into(),
+            artist: "A".into(),
+            ..Default::default()
+        });
     }
-    let playlists = vec![SourcePlaylist { id: 1, name: "Set".into(), track_indices: vec![0, 1, 2], ..Default::default() }];
+    let playlists =
+        vec![SourcePlaylist { id: 1, name: "Set".into(), track_indices: vec![0, 1, 2], ..Default::default() }];
 
-    let report = export_with_options(dest.path(), &tracks, &playlists, &[],
-        &ExportOptions { compatibility: Some(CompatibilityFormat::Wav), ..Default::default() }, &mut |_| {}).unwrap();
+    let report = export_with_options(
+        dest.path(),
+        &tracks,
+        &playlists,
+        &[],
+        &ExportOptions { compatibility: Some(CompatibilityFormat::Wav), ..Default::default() },
+        &mut |_| {},
+    )
+    .unwrap();
     assert_eq!(report.tracks, 1);
     assert_eq!(report.failed.len(), 2, "{:?}", report.failed);
     assert!(report.failed.iter().any(|f| f.starts_with("Garbage: ")));
@@ -965,21 +1096,55 @@ fn changed_device_settings_give_the_menu_rows_rekordbox_wrote_for_them() {
         rows
     };
     let (categories, sorts) = rb_device::settings::menu_rows(&settings);
-    assert_eq!(hex(&categories), sorted(&[
-        "0100010063010000", "0600070063010000", "0700080063010000", "0800090063010000",
-        "09000a0063010000", "0a000b0063010000", "0d000f0063010000", "0e00130004010000",
-        "0f00140006010000", "1000150063010000", "1200170063010000", "0200020002000100",
-        "0300030003000200", "0400040001000300", "0b000c0063000400", "1100050063000500",
-        "1300160063000600", "1400120063000700", "1b001a0063020800", "1800110063000900",
-        "16001b0063000a00", "0500060005000b00",
-    ]));
-    assert_eq!(hex(&sorts), sorted(&[
-        "0100060001000000", "1500070001000000", "0e00080001000000", "0800090001000000",
-        "09000a0001000000", "0a000b0001000000", "0f000d0001000000", "0d000f0001000000",
-        "0500040002010000", "1600110000020000", "1700100000030000", "1900000000040000",
-        "1a00010000050000", "0600050000060000", "0200020000070000", "0300030000080000",
-        "0b000c0001000000",
-    ]));
+    assert_eq!(
+        hex(&categories),
+        sorted(&[
+            "0100010063010000",
+            "0600070063010000",
+            "0700080063010000",
+            "0800090063010000",
+            "09000a0063010000",
+            "0a000b0063010000",
+            "0d000f0063010000",
+            "0e00130004010000",
+            "0f00140006010000",
+            "1000150063010000",
+            "1200170063010000",
+            "0200020002000100",
+            "0300030003000200",
+            "0400040001000300",
+            "0b000c0063000400",
+            "1100050063000500",
+            "1300160063000600",
+            "1400120063000700",
+            "1b001a0063020800",
+            "1800110063000900",
+            "16001b0063000a00",
+            "0500060005000b00",
+        ])
+    );
+    assert_eq!(
+        hex(&sorts),
+        sorted(&[
+            "0100060001000000",
+            "1500070001000000",
+            "0e00080001000000",
+            "0800090001000000",
+            "09000a0001000000",
+            "0a000b0001000000",
+            "0f000d0001000000",
+            "0d000f0001000000",
+            "0500040002010000",
+            "1600110000020000",
+            "1700100000030000",
+            "1900000000040000",
+            "1a00010000050000",
+            "0600050000060000",
+            "0200020000070000",
+            "0300030000080000",
+            "0b000c0001000000",
+        ])
+    );
 }
 
 /// export.pdb and exportLibrary.db must describe the same menu, or an

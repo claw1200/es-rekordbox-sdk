@@ -32,7 +32,12 @@ fn tracks(src: &Path) -> Vec<SourceTrack> {
 }
 
 fn sync(root: &Path, tracks: &[SourceTrack]) -> rb_usb::engine::Result<rb_usb::engine::ExportReport> {
-    let playlists = vec![SourcePlaylist { id: 10, name: "Set".into(), track_indices: (0..tracks.len()).collect(), ..Default::default() }];
+    let playlists = vec![SourcePlaylist {
+        id: 10,
+        name: "Set".into(),
+        track_indices: (0..tracks.len()).collect(),
+        ..Default::default()
+    }];
     let source = SyncSource { db_id: 123, tree: vec![SyncNode { id: 10, parent: 0, attribute: 0 }], automatic: false };
     export_full(root, tracks, &playlists, &[], None, Some(&source), &mut |_| {})
 }
@@ -132,7 +137,12 @@ fn a_stick_rewritten_after_an_interrupted_sync_published_its_databases_syncs_aga
     let src = tempfile::tempdir().unwrap();
     let tracks = tracks(src.path());
     sync(root, &tracks).unwrap();
-    let files = ["PIONEER/exportstudio/manifest.json", "PIONEER/rekordbox/export.pdb", "PIONEER/rekordbox/exportExt.pdb", "PIONEER/rekordbox/exportLibrary.db"];
+    let files = [
+        "PIONEER/exportstudio/manifest.json",
+        "PIONEER/rekordbox/export.pdb",
+        "PIONEER/rekordbox/exportExt.pdb",
+        "PIONEER/rekordbox/exportLibrary.db",
+    ];
     let record = "PIONEER/rekordbox/playlists3.sync";
     let read = |p: &str| std::fs::read(root.join(p)).unwrap();
     let before: Vec<Vec<u8>> = files.iter().map(|f| read(f)).collect();
@@ -142,8 +152,10 @@ fn a_stick_rewritten_after_an_interrupted_sync_published_its_databases_syncs_aga
     sync(root, &tracks[1..]).unwrap();
     let record_after = read(record);
     std::fs::write(root.join(record), &record_before).unwrap();
-    let mut entries: Vec<serde_json::Value> =
-        files.iter().map(|f| serde_json::json!({"path": f, "present": true, "had_target": true, "exact": true})).collect();
+    let mut entries: Vec<serde_json::Value> = files
+        .iter()
+        .map(|f| serde_json::json!({"path": f, "present": true, "had_target": true, "exact": true}))
+        .collect();
     entries.push(serde_json::json!({"path": record, "present": true, "had_target": true, "exact": true}));
     let previous: Vec<(&str, &[u8])> = files.iter().zip(&before).map(|(f, b)| (*f, b.as_slice())).collect();
     journal(root, serde_json::Value::Array(entries), &[(record, &record_after)], &previous);
@@ -229,7 +241,9 @@ fn a_stick_whose_files_look_newer_than_this_clock_still_syncs() {
     let tracks = tracks(src.path());
     sync(root, &tracks).unwrap();
     let ahead = std::fs::FileTimes::new().set_modified(SystemTime::now() + Duration::from_secs(3600));
-    for file in ["PIONEER/rekordbox/exportLibrary.db", "PIONEER/rekordbox/export.pdb", "PIONEER/exportstudio/manifest.json"] {
+    for file in
+        ["PIONEER/rekordbox/exportLibrary.db", "PIONEER/rekordbox/export.pdb", "PIONEER/exportstudio/manifest.json"]
+    {
         std::fs::File::options().write(true).open(root.join(file)).unwrap().set_times(ahead).unwrap();
     }
 

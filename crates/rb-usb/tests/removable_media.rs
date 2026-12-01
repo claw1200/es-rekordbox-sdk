@@ -100,11 +100,7 @@ impl Volume {
     fn stick(name: &str) -> Self {
         let mount = Path::new("/Volumes").join(name);
         let mounted_on = rustix::fs::statfs(&mount).map(|stat| c_string(&stat.f_mntonname)).unwrap_or_default();
-        assert!(
-            Path::new(&mounted_on) == mount,
-            "{REAL_USB_ENV}=1, but no stick is mounted at {}",
-            mount.display()
-        );
+        assert!(Path::new(&mounted_on) == mount, "{REAL_USB_ENV}=1, but no stick is mounted at {}", mount.display());
         assert!(
             mount.join(DISPOSABLE_MARKER).is_file(),
             "refusing to write to {}: it has no {DISPOSABLE_MARKER}. Create that file on the stick to confirm \
@@ -263,7 +259,12 @@ fn leftovers(root: &Path) -> Vec<String> {
     std::fs::read_dir(root)
         .unwrap()
         .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
-        .filter(|n| n.starts_with(".rbxport-staging-") || n.starts_with(".rbxport-retired-") || n.starts_with(".tmp") || n == ".exportstudio-publication")
+        .filter(|n| {
+            n.starts_with(".rbxport-staging-")
+                || n.starts_with(".rbxport-retired-")
+                || n.starts_with(".tmp")
+                || n == ".exportstudio-publication"
+        })
         .collect()
 }
 

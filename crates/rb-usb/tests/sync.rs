@@ -34,12 +34,8 @@ fn one_list(tracks: &[SourceTrack]) -> Vec<SourcePlaylist> {
 }
 
 fn ids(destination: &std::path::Path) -> Vec<(u64, u32)> {
-    let mut out: Vec<(u64, u32)> = Manifest::load(destination)
-        .expect("a manifest")
-        .tracks
-        .iter()
-        .map(|t| (t.library_id, t.export_id))
-        .collect();
+    let mut out: Vec<(u64, u32)> =
+        Manifest::load(destination).expect("a manifest").tracks.iter().map(|t| (t.library_id, t.export_id)).collect();
     out.sort_unstable();
     out
 }
@@ -48,10 +44,7 @@ fn ids(destination: &std::path::Path) -> Vec<(u64, u32)> {
 fn a_second_export_of_the_same_tracks_copies_nothing() {
     let src = tempfile::tempdir().unwrap();
     let dest = common::stick();
-    let tracks = vec![
-        track(src.path(), 1, "All U Need", "TRIODE"),
-        track(src.path(), 2, "The Abyss", "ARTBAT"),
-    ];
+    let tracks = vec![track(src.path(), 1, "All U Need", "TRIODE"), track(src.path(), 2, "The Abyss", "ARTBAT")];
 
     let first = export(dest.path(), &tracks, &one_list(&tracks)).unwrap();
     assert_eq!(first.tracks, 2);
@@ -82,10 +75,7 @@ fn a_second_export_of_the_same_tracks_copies_nothing() {
 fn a_changed_source_is_copied_again() {
     let src = tempfile::tempdir().unwrap();
     let dest = common::stick();
-    let tracks = vec![
-        track(src.path(), 1, "All U Need", "TRIODE"),
-        track(src.path(), 2, "The Abyss", "ARTBAT"),
-    ];
+    let tracks = vec![track(src.path(), 1, "All U Need", "TRIODE"), track(src.path(), 2, "The Abyss", "ARTBAT")];
     export(dest.path(), &tracks, &[]).unwrap();
 
     // A re-encode: different length.
@@ -121,10 +111,7 @@ fn a_rewrite_of_the_same_length_is_still_noticed() {
 fn a_track_dropped_from_the_selection_leaves_the_stick() {
     let src = tempfile::tempdir().unwrap();
     let dest = common::stick();
-    let tracks = vec![
-        track(src.path(), 1, "All U Need", "TRIODE"),
-        track(src.path(), 2, "The Abyss", "ARTBAT"),
-    ];
+    let tracks = vec![track(src.path(), 1, "All U Need", "TRIODE"), track(src.path(), 2, "The Abyss", "ARTBAT")];
     export(dest.path(), &tracks, &one_list(&tracks)).unwrap();
     let gone = dest.path().join("Contents/ARTBAT/Single/source-2.mp3");
     assert!(gone.is_file());
@@ -134,10 +121,7 @@ fn a_track_dropped_from_the_selection_leaves_the_stick() {
     assert_eq!(second.tracks, 1);
     assert_eq!(second.removed, 1);
     assert!(!gone.exists(), "its audio is off the stick");
-    assert!(
-        !dest.path().join("Contents/ARTBAT").exists(),
-        "and the directory it emptied went with it"
-    );
+    assert!(!dest.path().join("Contents/ARTBAT").exists(), "and the directory it emptied went with it");
     assert!(dest.path().join("Contents/TRIODE/Single/source-1.mp3").is_file());
 
     let check = verify(dest.path()).unwrap();
@@ -150,11 +134,8 @@ fn a_track_dropped_from_the_selection_leaves_the_stick() {
 fn export_ids_survive_a_removal_so_a_deck_does_not_repoint() {
     let src = tempfile::tempdir().unwrap();
     let dest = common::stick();
-    let tracks = vec![
-        track(src.path(), 10, "One", "A"),
-        track(src.path(), 20, "Two", "B"),
-        track(src.path(), 30, "Three", "C"),
-    ];
+    let tracks =
+        vec![track(src.path(), 10, "One", "A"), track(src.path(), 20, "Two", "B"), track(src.path(), 30, "Three", "C")];
     export(dest.path(), &tracks, &[]).unwrap();
     assert_eq!(ids(dest.path()), vec![(10, 1), (20, 2), (30, 3)]);
 
@@ -184,10 +165,7 @@ fn renaming_an_artist_moves_the_audio_and_leaves_no_copy_behind() {
     assert_eq!(second.reused, 1, "unchanged audio is relocated without copying its bytes");
     assert_eq!(second.bytes_copied, 0);
     assert!(dest.path().join("Contents/Triode Live/Single/source-1.mp3").is_file());
-    assert!(
-        !dest.path().join("Contents/TRIODE").exists(),
-        "the old path must not linger unreferenced"
-    );
+    assert!(!dest.path().join("Contents/TRIODE").exists(), "the old path must not linger unreferenced");
 
     assert!(verify(dest.path()).unwrap().is_ok());
 }
@@ -214,10 +192,7 @@ fn a_rename_that_only_changes_case_keeps_the_track() {
 fn a_skipped_track_does_not_shift_the_playlist_under_the_ones_after_it() {
     let src = tempfile::tempdir().unwrap();
     let dest = common::stick();
-    let tracks = vec![
-        track(src.path(), 1, "Missing", "A"),
-        track(src.path(), 2, "Present", "B"),
-    ];
+    let tracks = vec![track(src.path(), 1, "Missing", "A"), track(src.path(), 2, "Present", "B")];
     // The first track's audio is gone by the time the export runs.
     std::fs::remove_file(&tracks[0].source_path).unwrap();
 
@@ -229,10 +204,7 @@ fn a_skipped_track_does_not_shift_the_playlist_under_the_ones_after_it() {
     // be the track that survived, not the one that took its place in the list.
     let bytes = std::fs::read(dest.path().join("PIONEER/rekordbox/export.pdb")).unwrap();
     let pdb = rb_pdb::Pdb::parse(&bytes).unwrap();
-    let entries = pdb
-        .table(rb_pdb::PageType::PlaylistEntries)
-        .map(|t| pdb.playlist_entries(t))
-        .unwrap_or_default();
+    let entries = pdb.table(rb_pdb::PageType::PlaylistEntries).map(|t| pdb.playlist_entries(t)).unwrap_or_default();
     assert_eq!(entries.len(), 1);
     let rows = pdb.track_rows(pdb.table(rb_pdb::PageType::Tracks).unwrap());
     assert_eq!(rows.len(), 1);
@@ -330,10 +302,7 @@ fn an_estimate_counts_what_a_sync_would_copy_keep_and_remove() {
     use rb_usb::engine::estimate::estimate;
     let src = tempfile::tempdir().unwrap();
     let dest = common::stick();
-    let tracks = vec![
-        track(src.path(), 1, "All U Need", "TRIODE"),
-        track(src.path(), 2, "The Abyss", "ARTBAT"),
-    ];
+    let tracks = vec![track(src.path(), 1, "All U Need", "TRIODE"), track(src.path(), 2, "The Abyss", "ARTBAT")];
 
     // A stick with no export: everything is new.
     let cold = estimate(dest.path(), 0, &tracks, false, None);
@@ -387,7 +356,10 @@ fn assets(root: &std::path::Path) -> std::collections::BTreeMap<String, Vec<u8>>
             if path.is_dir() {
                 walk(root, &path, out);
             } else {
-                out.insert(path.strip_prefix(root).unwrap().to_string_lossy().into_owned(), std::fs::read(&path).unwrap());
+                out.insert(
+                    path.strip_prefix(root).unwrap().to_string_lossy().into_owned(),
+                    std::fs::read(&path).unwrap(),
+                );
             }
         }
     }
@@ -423,10 +395,7 @@ fn a_sync_of_unchanged_tracks_does_not_read_the_copies_back() {
     use std::os::unix::fs::PermissionsExt;
     let src = tempfile::tempdir().unwrap();
     let dest = common::stick();
-    let tracks = vec![
-        track(src.path(), 1, "All U Need", "TRIODE"),
-        track(src.path(), 2, "The Abyss", "ARTBAT"),
-    ];
+    let tracks = vec![track(src.path(), 1, "All U Need", "TRIODE"), track(src.path(), 2, "The Abyss", "ARTBAT")];
     export(dest.path(), &tracks, &one_list(&tracks)).unwrap();
 
     // Neither the copy nor the source can be opened; only their sizes and
@@ -456,10 +425,7 @@ fn a_sync_of_unchanged_tracks_does_not_read_the_copies_back() {
 fn a_copy_rewritten_on_the_stick_is_replaced_as_a_full_export_would() {
     let src = tempfile::tempdir().unwrap();
     let dest = common::stick();
-    let tracks = vec![
-        track(src.path(), 1, "All U Need", "TRIODE"),
-        track(src.path(), 2, "The Abyss", "ARTBAT"),
-    ];
+    let tracks = vec![track(src.path(), 1, "All U Need", "TRIODE"), track(src.path(), 2, "The Abyss", "ARTBAT")];
     export(dest.path(), &tracks, &one_list(&tracks)).unwrap();
 
     // Same length, other bytes, written a minute after the export.

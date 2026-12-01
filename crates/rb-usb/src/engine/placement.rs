@@ -50,15 +50,21 @@ impl Placement {
             self.remember(relative)?;
             in_place
         };
-        if let Some(parent) = target.parent() { std::fs::create_dir_all(parent)?; }
+        if let Some(parent) = target.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
         Ok(target)
     }
 
     fn remember(&mut self, relative: &str) -> std::io::Result<()> {
         if self.record.is_none() {
-            self.record = Some(std::fs::OpenOptions::new().create(true).append(true).open(self.destination.join(IN_PLACE_RECORD))?);
+            self.record = Some(
+                std::fs::OpenOptions::new().create(true).append(true).open(self.destination.join(IN_PLACE_RECORD))?,
+            );
         }
-        if let Some(record) = &mut self.record { writeln!(record, "{}", relative.trim_start_matches('/'))?; }
+        if let Some(record) = &mut self.record {
+            writeln!(record, "{}", relative.trim_start_matches('/'))?;
+        }
         self.in_place.push(relative.to_owned());
         Ok(())
     }
@@ -75,10 +81,16 @@ impl Placement {
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
                 Err(e) => return Err(e),
             }
-            folders.extend(path.ancestors().skip(1).take_while(|folder| *folder != self.destination).map(Path::to_path_buf));
+            folders.extend(
+                path.ancestors().skip(1).take_while(|folder| *folder != self.destination).map(Path::to_path_buf),
+            );
         }
-        for folder in folders.iter().rev() { rb_storage::durable::sync_dir(folder)?; }
-        if !folders.is_empty() { rb_storage::durable::sync_dir(&self.destination)?; }
+        for folder in folders.iter().rev() {
+            rb_storage::durable::sync_dir(folder)?;
+        }
+        if !folders.is_empty() {
+            rb_storage::durable::sync_dir(&self.destination)?;
+        }
         Ok(())
     }
 
@@ -90,7 +102,9 @@ impl Placement {
 
 impl Drop for Placement {
     fn drop(&mut self) {
-        if self.committed { return; }
+        if self.committed {
+            return;
+        }
         self.record = None;
         remove_in_place(&self.destination, self.in_place.iter().map(String::as_str), &Names::default());
     }
@@ -100,7 +114,9 @@ impl Drop for Placement {
 pub(crate) fn clean_up_interrupted_run(destination: &Path) {
     let Ok(record) = std::fs::read_to_string(destination.join(IN_PLACE_RECORD)) else { return };
     let mut named = Snapshot::read(destination).map(|live| Names::of(&live)).unwrap_or_default();
-    if let Some(manifest) = Manifest::load(destination) { named.add_manifest(&manifest, destination); }
+    if let Some(manifest) = Manifest::load(destination) {
+        named.add_manifest(&manifest, destination);
+    }
     remove_in_place(destination, record.lines().filter(|line| !line.is_empty()), &named);
 }
 
@@ -109,13 +125,19 @@ fn remove_in_place<'a>(destination: &Path, relatives: impl Iterator<Item = &'a s
     for relative in relatives.filter(|relative| !spared.contains(relative)) {
         let path = under(destination, relative);
         let _ = std::fs::remove_file(&path);
-        if let Some(folder) = path.parent() { folders.insert(folder.to_owned()); }
+        if let Some(folder) = path.parent() {
+            folders.insert(folder.to_owned());
+        }
     }
-    for folder in &folders { remove_partial_copies(folder); }
+    for folder in &folders {
+        remove_partial_copies(folder);
+    }
     for folder in folders.iter().rev() {
         let mut empty = Some(folder.as_path());
         while let Some(dir) = empty.filter(|dir| *dir != destination && dir.starts_with(destination)) {
-            if std::fs::remove_dir(dir).is_err() { break; }
+            if std::fs::remove_dir(dir).is_err() {
+                break;
+            }
             empty = dir.parent();
         }
     }
@@ -125,7 +147,9 @@ fn remove_in_place<'a>(destination: &Path, relatives: impl Iterator<Item = &'a s
 fn remove_partial_copies(folder: &Path) {
     let Ok(entries) = std::fs::read_dir(folder) else { return };
     for entry in entries.flatten() {
-        if entry.file_name().to_string_lossy().starts_with(PARTIAL_PREFIX) { let _ = std::fs::remove_file(entry.path()); }
+        if entry.file_name().to_string_lossy().starts_with(PARTIAL_PREFIX) {
+            let _ = std::fs::remove_file(entry.path());
+        }
     }
 }
 
@@ -142,7 +166,9 @@ impl Names {
         let mut names = Self::default();
         for track in [&snapshot.legacy, &snapshot.one].into_iter().flatten().flat_map(|library| &library.tracks) {
             names.files.insert(key(&track.path));
-            if let Some((folder, _)) = track.analysis.rsplit_once('/') { names.folders.insert(key(folder)); }
+            if let Some((folder, _)) = track.analysis.rsplit_once('/') {
+                names.folders.insert(key(folder));
+            }
         }
         names
     }
@@ -163,7 +189,8 @@ impl Names {
 
     fn contains(&self, relative: &str) -> bool {
         let relative = key(relative);
-        self.files.contains(&relative) || relative.rsplit_once('/').is_some_and(|(folder, _)| self.folders.contains(folder))
+        self.files.contains(&relative)
+            || relative.rsplit_once('/').is_some_and(|(folder, _)| self.folders.contains(folder))
     }
 }
 

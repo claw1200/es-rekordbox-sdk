@@ -36,7 +36,12 @@ fn track(dir: &Path, id: u64, rating: u8) -> SourceTrack {
 /// one rbxport has never synced.
 fn rekordbox_stick(src: &Path, dest: &Path) {
     let tracks: Vec<SourceTrack> = (0..=5).map(|stars| track(src, u64::from(stars) + 1, stars)).collect();
-    let playlists = vec![SourcePlaylist { id: 10, name: "Set".into(), track_indices: (0..tracks.len()).collect(), ..Default::default() }];
+    let playlists = vec![SourcePlaylist {
+        id: 10,
+        name: "Set".into(),
+        track_indices: (0..tracks.len()).collect(),
+        ..Default::default()
+    }];
     export(dest, &tracks, &playlists).unwrap();
     std::fs::remove_file(rb_usb::engine::Manifest::path(dest)).unwrap();
 }
@@ -61,7 +66,12 @@ fn rekordboxs_star_ratings_do_not_make_a_sticks_libraries_disagree() {
 fn rbxports_own_ratings_still_read_as_stars() {
     let (src, dest) = (tempfile::tempdir().unwrap(), common::stick());
     let tracks: Vec<SourceTrack> = (0..=5).map(|stars| track(src.path(), u64::from(stars) + 1, stars)).collect();
-    let playlists = vec![SourcePlaylist { id: 10, name: "Set".into(), track_indices: (0..tracks.len()).collect(), ..Default::default() }];
+    let playlists = vec![SourcePlaylist {
+        id: 10,
+        name: "Set".into(),
+        track_indices: (0..tracks.len()).collect(),
+        ..Default::default()
+    }];
     export(dest.path(), &tracks, &playlists).unwrap();
     let snapshot = Snapshot::read(dest.path()).unwrap();
     let mut stars: Vec<(u32, u32)> = snapshot.one.as_ref().unwrap().tracks.iter().map(|t| (t.id, t.rating)).collect();
@@ -74,7 +84,12 @@ fn the_first_sync_of_a_rekordbox_stick_is_not_refused_as_a_conflict() {
     let (src, dest) = (tempfile::tempdir().unwrap(), common::stick());
     rekordbox_stick(src.path(), dest.path());
     let tracks: Vec<SourceTrack> = (0..=5).map(|stars| track(src.path(), u64::from(stars) + 1, stars)).collect();
-    let playlists = vec![SourcePlaylist { id: 10, name: "Set".into(), track_indices: (0..tracks.len()).collect(), ..Default::default() }];
+    let playlists = vec![SourcePlaylist {
+        id: 10,
+        name: "Set".into(),
+        track_indices: (0..tracks.len()).collect(),
+        ..Default::default()
+    }];
     let report = export(dest.path(), &tracks, &playlists).unwrap();
     assert_eq!(report.tracks, tracks.len());
 }
@@ -108,7 +123,12 @@ fn sync(db_id: u64) -> rb_usb::engine::SyncSource {
     rb_usb::engine::SyncSource { db_id, ..Default::default() }
 }
 
-fn sync_to(dest: &Path, tracks: &[SourceTrack], playlists: &[SourcePlaylist], db_id: u64) -> rb_usb::engine::Result<rb_usb::engine::ExportReport> {
+fn sync_to(
+    dest: &Path,
+    tracks: &[SourceTrack],
+    playlists: &[SourcePlaylist],
+    db_id: u64,
+) -> rb_usb::engine::Result<rb_usb::engine::ExportReport> {
     rb_usb::engine::export_full(dest, tracks, playlists, &[], None, Some(&sync(db_id)), &mut |_| {})
 }
 
@@ -117,7 +137,12 @@ fn sync_to(dest: &Path, tracks: &[SourceTrack], playlists: &[SourcePlaylist], db
 /// leaves it, its rows naming the library's tracks by their master ids.
 fn exported_elsewhere(src: &Path, dest: &Path, count: u64, db_id: u64) -> (Vec<SourceTrack>, Vec<SourcePlaylist>) {
     let tracks: Vec<SourceTrack> = (1..=count).map(|id| track(src, id, 0)).collect();
-    let playlists = vec![SourcePlaylist { id: 10, name: "Set".into(), track_indices: (0..tracks.len()).collect(), ..Default::default() }];
+    let playlists = vec![SourcePlaylist {
+        id: 10,
+        name: "Set".into(),
+        track_indices: (0..tracks.len()).collect(),
+        ..Default::default()
+    }];
     sync_to(dest, &tracks, &playlists, db_id).unwrap();
     std::fs::remove_file(rb_usb::engine::Manifest::path(dest)).unwrap();
     (tracks, playlists)
@@ -125,9 +150,15 @@ fn exported_elsewhere(src: &Path, dest: &Path, count: u64, db_id: u64) -> (Vec<S
 
 fn audio_files(dest: &Path) -> Vec<String> {
     fn walk(dir: &Path, out: &mut Vec<String>) {
-        for entry in std::fs::read_dir(dir).unwrap().map(|e| e.unwrap()).filter(|e| !common::is_os_metadata(&e.file_name())) {
+        for entry in
+            std::fs::read_dir(dir).unwrap().map(|e| e.unwrap()).filter(|e| !common::is_os_metadata(&e.file_name()))
+        {
             let path = entry.path();
-            if path.is_dir() { walk(&path, out) } else { out.push(path.to_string_lossy().into_owned()) }
+            if path.is_dir() {
+                walk(&path, out)
+            } else {
+                out.push(path.to_string_lossy().into_owned())
+            }
         }
     }
     let mut out = Vec::new();
@@ -143,7 +174,11 @@ fn the_first_sync_keeps_the_copies_the_stick_already_holds() {
     let files = audio_files(dest.path());
 
     let estimate = rb_usb::engine::estimate::estimate(dest.path(), DB_ID, &tracks, false, None);
-    assert_eq!((estimate.copy_bytes, estimate.tracks_new, estimate.tracks_kept), (0, 0, 4), "nothing to add: {estimate:?}");
+    assert_eq!(
+        (estimate.copy_bytes, estimate.tracks_new, estimate.tracks_kept),
+        (0, 0, 4),
+        "nothing to add: {estimate:?}"
+    );
     assert_eq!(estimate.reuse_bytes, 4 * 2048);
 
     let report = sync_to(dest.path(), &tracks, &playlists, DB_ID).unwrap();
@@ -222,13 +257,16 @@ fn a_disagreement_the_sync_would_carry_names_what_differs() {
     let (tracks, _) = exported_elsewhere(src.path(), dest.path(), 3, DB_ID);
     disagree_on_comment(dest.path(), device_id(dest.path(), 3));
     // Track 3 is not selected: the stick keeps it as it has it.
-    let selection = vec![SourcePlaylist { id: 10, name: "Set".into(), track_indices: vec![0, 1], ..Default::default() }];
+    let selection =
+        vec![SourcePlaylist { id: 10, name: "Set".into(), track_indices: vec![0, 1], ..Default::default() }];
     let before = Snapshot::read(dest.path()).unwrap();
     let result = sync_to(dest.path(), &tracks[..2], &selection, DB_ID);
     let Err(rb_usb::engine::ExportError::ReviewRequired(inspection)) = result else { panic!("{result:?}") };
-    let conflict = inspection.diagnostics.iter().find(|item|
-        item.kind == rb_model::conflict::ConflictKind::CrossFormatDivergence && item.entity_id == "3"
-    ).unwrap();
+    let conflict = inspection
+        .diagnostics
+        .iter()
+        .find(|item| item.kind == rb_model::conflict::ConflictKind::CrossFormatDivergence && item.entity_id == "3")
+        .unwrap();
     assert_eq!(conflict.severity, rb_model::conflict::Severity::Blocked);
     assert!(conflict.fields.contains(&"comment".to_owned()));
     assert!(conflict.allowed_resolutions.is_empty());

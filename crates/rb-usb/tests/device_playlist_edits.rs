@@ -25,9 +25,9 @@ mod common;
 
 use std::path::Path;
 
+use rb_model::conflict::{ConflictKind, Severity};
 use rb_usb::engine::device_library::{self, Edit, Format};
 use rb_usb::engine::snapshot::Snapshot;
-use rb_model::conflict::{ConflictKind, Severity};
 use rb_usb::engine::{Manifest, SourcePlaylist, SourceTrack};
 
 const DB_ID: u64 = 429;
@@ -59,8 +59,13 @@ fn playlist(id: u64, name: &str, entries: &[usize]) -> SourcePlaylist {
 }
 
 /// A Sync Manager sync of `playlists`, whose tracks are `tracks`.
-fn sync(dest: &Path, tracks: &[SourceTrack], playlists: &[SourcePlaylist]) -> rb_usb::engine::Result<rb_usb::engine::ExportReport> {
-    let tree = playlists.iter().map(|p| rb_usb::engine::sync_record::SyncNode { id: p.id, parent: 0, attribute: 0 }).collect();
+fn sync(
+    dest: &Path,
+    tracks: &[SourceTrack],
+    playlists: &[SourcePlaylist],
+) -> rb_usb::engine::Result<rb_usb::engine::ExportReport> {
+    let tree =
+        playlists.iter().map(|p| rb_usb::engine::sync_record::SyncNode { id: p.id, parent: 0, attribute: 0 }).collect();
     let sync = rb_usb::engine::SyncSource { db_id: DB_ID, tree, ..Default::default() };
     rb_usb::engine::export_full(dest, tracks, playlists, &[], None, Some(&sync), &mut |_| {})
 }
@@ -93,7 +98,8 @@ fn playlist_id(dest: &Path, format: Format, name: &str) -> u32 {
 fn add_on_stick(dest: &Path, formats: &[Format], name: &str, track: u32) {
     for format in formats {
         let id = playlist_id(dest, *format, name);
-        device_library::apply(dest, *format, &Edit::Add { playlist: id, tracks: vec![track], duplicates: false }).unwrap();
+        device_library::apply(dest, *format, &Edit::Add { playlist: id, tracks: vec![track], duplicates: false })
+            .unwrap();
     }
 }
 
@@ -211,8 +217,13 @@ fn a_library_entry_removed_on_the_stick_still_stops_the_sync() {
         device_library::apply(dest.path(), format, &Edit::Remove { playlist: id, tracks: vec![house] }).unwrap();
     }
     let error = sync(dest.path(), &lib[..2], &[playlist(P, "P", &[0, 1])]).unwrap_err();
-    let rb_usb::engine::ExportError::ReviewRequired(review) = error else { panic!("expected structured review, got {error:?}") };
-    assert!(review.diagnostics.iter().any(|item| item.kind == ConflictKind::PlaylistChanged && item.severity == Severity::DecisionRequired));
+    let rb_usb::engine::ExportError::ReviewRequired(review) = error else {
+        panic!("expected structured review, got {error:?}")
+    };
+    assert!(review
+        .diagnostics
+        .iter()
+        .any(|item| item.kind == ConflictKind::PlaylistChanged && item.severity == Severity::DecisionRequired));
     assert_eq!(on_stick(dest.path(), "P"), titles(&["House 2"]), "nothing was written");
 }
 
@@ -227,8 +238,13 @@ fn a_track_added_to_one_library_only_still_stops_the_sync() {
     let techno = rekordbox_exports_techno(&lib, dest.path());
     add_on_stick(dest.path(), &[Format::OneLibrary], "P", techno);
     let error = sync(dest.path(), &lib[..2], &[playlist(P, "P", &[0, 1])]).unwrap_err();
-    let rb_usb::engine::ExportError::ReviewRequired(review) = error else { panic!("expected structured review, got {error:?}") };
-    assert!(review.diagnostics.iter().any(|item| item.kind == ConflictKind::PlaylistChanged && item.severity == Severity::DecisionRequired));
+    let rb_usb::engine::ExportError::ReviewRequired(review) = error else {
+        panic!("expected structured review, got {error:?}")
+    };
+    assert!(review
+        .diagnostics
+        .iter()
+        .any(|item| item.kind == ConflictKind::PlaylistChanged && item.severity == Severity::DecisionRequired));
     let [legacy, one] = on_stick(dest.path(), "P");
     assert_eq!((legacy.len(), one.len()), (2, 3), "nothing was written");
 }
@@ -286,8 +302,13 @@ mod rekordbox_made {
         sync(dest, &selection, &[playlist(P, "P", &(0..entries.len()).collect::<Vec<_>>())]).unwrap();
         std::fs::remove_file(Manifest::path(dest)).unwrap();
         let record = rb_usb::engine::sync_record::read(dest).unwrap();
-        let source = rb_usb::engine::SyncSource { db_id, tree: vec![rb_usb::engine::sync_record::SyncNode { id: P, parent: 0, attribute: 0 }], automatic: true };
-        let bytes = rb_usb::engine::sync_record::render_with_ids(&source, &[P], 0, &[(P, stamp)].into(), &record.device_ids);
+        let source = rb_usb::engine::SyncSource {
+            db_id,
+            tree: vec![rb_usb::engine::sync_record::SyncNode { id: P, parent: 0, attribute: 0 }],
+            automatic: true,
+        };
+        let bytes =
+            rb_usb::engine::sync_record::render_with_ids(&source, &[P], 0, &[(P, stamp)].into(), &record.device_ids);
         for file in rb_usb::engine::sync_record::FILES {
             std::fs::write(dest.join(file), &bytes).unwrap();
         }
@@ -306,12 +327,17 @@ mod rekordbox_made {
         // The first sync from here keeps the stick's, and so does the next,
         // which goes by this app's own record.
         for step in ["step 3", "step 3, again"] {
-            sync(dest.path(), &lib[..2], &[changed_at(playlist(P, "P", &[0, 1]), Some(HOUSE_2_ADDED))]).unwrap_or_else(|e| panic!("{step}: {e}"));
+            sync(dest.path(), &lib[..2], &[changed_at(playlist(P, "P", &[0, 1]), Some(HOUSE_2_ADDED))])
+                .unwrap_or_else(|e| panic!("{step}: {e}"));
             assert_eq!(on_stick(dest.path(), "P"), titles(&["House 1", "House 2", "Techno 1"]), "{step}");
             assert_eq!(device_id(dest.path(), "Techno 1"), techno, "{step}: Techno 1 keeps its id");
             techno_still_on_stick(dest.path(), step);
         }
-        assert_eq!(rb_usb::engine::sync_record::read(dest.path()).unwrap().timestamps.get(&P), Some(&HOUSE_2_ADDED), "rekordbox's time is kept");
+        assert_eq!(
+            rb_usb::engine::sync_record::read(dest.path()).unwrap().timestamps.get(&P),
+            Some(&HOUSE_2_ADDED),
+            "rekordbox's time is kept"
+        );
 
         // Step 4: House 3 added to the library's P.
         let selection = [lib[0].clone(), lib[1].clone(), lib[3].clone()];
@@ -364,7 +390,8 @@ mod rekordbox_made {
         assert_eq!(on_stick(dest.path(), "P"), titles(&["House 1", "House 2", "House 3", "Techno 1"]));
         let selection = [lib[0].clone(), lib[3].clone()];
         for step in ["first sync", "again"] {
-            sync(dest.path(), &selection, &[changed_at(playlist(P, "P", &[0, 1]), Some(HOUSE_2_REMOVED))]).unwrap_or_else(|e| panic!("{step}: {e}"));
+            sync(dest.path(), &selection, &[changed_at(playlist(P, "P", &[0, 1]), Some(HOUSE_2_REMOVED))])
+                .unwrap_or_else(|e| panic!("{step}: {e}"));
             assert_eq!(on_stick(dest.path(), "P"), titles(&["House 1", "House 3"]), "{step}");
             techno_still_on_stick(dest.path(), step);
         }
@@ -379,7 +406,8 @@ mod rekordbox_made {
         let techno = rekordbox_stick(&lib, dest.path(), &[0, 1, 3], DB_ID, RECORD_AFTER_HOUSE_3);
         add_on_stick(dest.path(), &[Format::DeviceLibrary, Format::OneLibrary], "P", techno);
         let selection = [lib[0].clone(), lib[1].clone(), lib[3].clone()];
-        sync(dest.path(), &selection, &[changed_at(playlist(P, "P", &[0, 1, 2]), Some(RECORD_AFTER_HOUSE_3 + 5))]).unwrap();
+        sync(dest.path(), &selection, &[changed_at(playlist(P, "P", &[0, 1, 2]), Some(RECORD_AFTER_HOUSE_3 + 5))])
+            .unwrap();
         assert_eq!(on_stick(dest.path(), "P"), titles(&["House 1", "House 2", "House 3"]));
         techno_still_on_stick(dest.path(), "written from the library");
     }

@@ -1,7 +1,11 @@
 //! Revision receipts for selective sync. Missing caches never grant ownership.
-use std::{collections::{BTreeMap, BTreeSet}, io::Read, path::{Path, PathBuf}};
+use crate::engine::{ExportOptions, Manifest, ManifestTrack, Result, SourceMyTag, SourcePlaylist, SourceTrack};
 use serde::{Deserialize, Serialize};
-use crate::engine::{Manifest, ManifestTrack, SourceTrack, SourcePlaylist, SourceMyTag, ExportOptions, Result};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    io::Read,
+    path::{Path, PathBuf},
+};
 
 pub const TRANSFORM_VERSION: u32 = 2;
 
@@ -43,9 +47,19 @@ impl Inspection {
     }
 }
 impl Drop for Inspection {
-    fn drop(&mut self) { REVISIONS.with(|r| { r.replace(self.0.take()); }); }
+    fn drop(&mut self) {
+        REVISIONS.with(|r| {
+            r.replace(self.0.take());
+        });
+    }
 }
-pub(crate) fn recheck() { REVISIONS.with(|r| { if let Some(map) = &mut *r.borrow_mut() { map.clear(); } }); }
+pub(crate) fn recheck() {
+    REVISIONS.with(|r| {
+        if let Some(map) = &mut *r.borrow_mut() {
+            map.clear();
+        }
+    });
+}
 
 pub fn reset_metrics() {
     METRICS.with(|m| *m.borrow_mut() = Metrics::default());
@@ -76,17 +90,24 @@ pub(crate) fn record(update: impl FnOnce(&mut Metrics)) {
 }
 
 pub(crate) fn count(build: bool, convert: bool, probe: bool) {
-    METRICS.with(|m| { let mut m = m.borrow_mut(); m.database_builds += u64::from(build); m.conversions += u64::from(convert); m.probes += u64::from(probe); });
+    METRICS.with(|m| {
+        let mut m = m.borrow_mut();
+        m.database_builds += u64::from(build);
+        m.conversions += u64::from(convert);
+        m.probes += u64::from(probe);
+    });
 }
 pub(crate) fn read_bytes(path: &Path, bytes: u64) {
     let ext = path.extension().and_then(|s| s.to_str()).unwrap_or("").to_ascii_lowercase();
     METRICS.with(|m| {
         let mut m = m.borrow_mut();
         match ext.as_str() {
-            "dat" | "ext" | "2ex" if path.file_stem().is_some_and(|s| s == "ANLZ0000") => m.analysis_bytes_read += bytes,
+            "dat" | "ext" | "2ex" if path.file_stem().is_some_and(|s| s == "ANLZ0000") => {
+                m.analysis_bytes_read += bytes
+            }
             "mp3" | "wav" | "aif" | "aiff" | "flac" | "m4a" | "ogg" | "opus" | "source" => m.audio_bytes_read += bytes,
             "db" | "pdb" | "db-wal" | "db-shm" => m.database_bytes_read += bytes,
-            _ => {},
+            _ => {}
         }
     });
 }
@@ -105,7 +126,11 @@ pub fn revision(path: &Path) -> std::io::Result<Option<FileRevision>> {
         return Ok(revision);
     }
     let revision = revision_fresh(path)?;
-    REVISIONS.with(|r| { if let Some(map) = &mut *r.borrow_mut() { map.insert(path.to_owned(), revision.clone()); } });
+    REVISIONS.with(|r| {
+        if let Some(map) = &mut *r.borrow_mut() {
+            map.insert(path.to_owned(), revision.clone());
+        }
+    });
     Ok(revision)
 }
 
@@ -117,8 +142,7 @@ pub fn revision_fresh(path: &Path) -> std::io::Result<Option<FileRevision>> {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
         Err(e) => return Err(e),
     };
-    let modified = meta.modified()?.duration_since(std::time::UNIX_EPOCH)
-        .map_err(std::io::Error::other)?.as_nanos();
+    let modified = meta.modified()?.duration_since(std::time::UNIX_EPOCH).map_err(std::io::Error::other)?.as_nanos();
     #[cfg(unix)]
     let (changed, identity) = {
         use std::os::unix::fs::MetadataExt;
@@ -131,11 +155,19 @@ pub fn revision_fresh(path: &Path) -> std::io::Result<Option<FileRevision>> {
 
 /// Destination identity/change time is not stable across renames or remounts.
 pub fn copy_revision(path: &Path) -> std::io::Result<Option<FileRevision>> {
-    Ok(revision(path)?.map(|mut r| { r.changed = None; r.identity = None; r }))
+    Ok(revision(path)?.map(|mut r| {
+        r.changed = None;
+        r.identity = None;
+        r
+    }))
 }
 
 pub fn copy_revision_fresh(path: &Path) -> std::io::Result<Option<FileRevision>> {
-    Ok(revision_fresh(path)?.map(|mut r| { r.changed = None; r.identity = None; r }))
+    Ok(revision_fresh(path)?.map(|mut r| {
+        r.changed = None;
+        r.identity = None;
+        r
+    }))
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -169,15 +201,34 @@ pub fn digest(value: &impl Serialize) -> Result<String> {
 }
 
 pub fn manifest_structure(manifest: &Manifest) -> Result<String> {
-    digest(&(manifest.db_id, &manifest.tracks, &manifest.playlists, &manifest.loose, &manifest.baseline,
-        manifest.generation.as_ref().map(|g| &g.device_sources)))
+    digest(&(
+        manifest.db_id,
+        &manifest.tracks,
+        &manifest.playlists,
+        &manifest.loose,
+        &manifest.baseline,
+        manifest.generation.as_ref().map(|g| &g.device_sources),
+    ))
 }
 
-pub fn request(tracks: &[SourceTrack], playlists: &[SourcePlaylist], tags: &[SourceMyTag], options: &ExportOptions<'_>) -> Result<String> {
+pub fn request(
+    tracks: &[SourceTrack],
+    playlists: &[SourcePlaylist],
+    tags: &[SourceMyTag],
+    options: &ExportOptions<'_>,
+) -> Result<String> {
     // SyncSource and StickSettings have complete, deterministic Debug forms;
     // the transform/schema version controls changes to this representation.
-    let request = (tracks, playlists, tags, options.compatibility, options.keep_unlisted,
-        format!("{:?}", options.sync), format!("{:?}", options.defaults), TRANSFORM_VERSION);
+    let request = (
+        tracks,
+        playlists,
+        tags,
+        options.compatibility,
+        options.keep_unlisted,
+        format!("{:?}", options.sync),
+        format!("{:?}", options.defaults),
+        TRANSFORM_VERSION,
+    );
     // Without a converter the digest is the one earlier exports recorded.
     match options.converter {
         Some(converter) => digest(&(request, converter.profile())),
@@ -240,11 +291,15 @@ pub fn content_digest(path: &Path) -> std::io::Result<Option<String>> {
     let mut buffer = vec![0; 256 * 1024];
     loop {
         let count = file.read(&mut buffer)?;
-        if count == 0 { break; }
+        if count == 0 {
+            break;
+        }
         hash.update(&buffer[..count]);
         read_bytes(path, count as u64);
     }
-    if revision_fresh(path)? != before { return Err(std::io::Error::other("File changed while it was being checked")); }
+    if revision_fresh(path)? != before {
+        return Err(std::io::Error::other("File changed while it was being checked"));
+    }
     Ok(Some(hash.finalize().to_hex().to_string()))
 }
 
@@ -267,13 +322,18 @@ pub fn output_paths(tracks: &[ManifestTrack]) -> BTreeSet<String> {
     paths
 }
 
-pub fn output_revisions(root: &Path, tracks: &[ManifestTrack]) -> std::io::Result<BTreeMap<String, Option<FileRevision>>> {
+pub fn output_revisions(
+    root: &Path,
+    tracks: &[ManifestTrack],
+) -> std::io::Result<BTreeMap<String, Option<FileRevision>>> {
     output_paths(tracks).into_iter().map(|path| Ok((path.clone(), copy_revision(&root.join(path))?))).collect()
 }
 
 pub fn receipts_match(root: &Path, generation: &Generation) -> std::io::Result<bool> {
     for (path, stamp) in &generation.outputs {
-        if copy_revision(&crate::engine::checked_under(root, path).map_err(std::io::Error::other)?)? != *stamp { return Ok(false); }
+        if copy_revision(&crate::engine::checked_under(root, path).map_err(std::io::Error::other)?)? != *stamp {
+            return Ok(false);
+        }
     }
     Ok(true)
 }
@@ -282,7 +342,9 @@ pub fn trusted_paths(root: &Path, previous: Option<&Manifest>) -> std::io::Resul
     let mut paths = BTreeSet::new();
     if let Some(g) = previous.and_then(|m| m.generation.as_ref()).filter(|g| g.transform_version == TRANSFORM_VERSION) {
         for (path, stamp) in &g.outputs {
-            if stamp.is_some() && copy_revision(&crate::engine::checked_under(root, path).map_err(std::io::Error::other)?)? == *stamp {
+            if stamp.is_some()
+                && copy_revision(&crate::engine::checked_under(root, path).map_err(std::io::Error::other)?)? == *stamp
+            {
                 paths.insert(path.clone());
             }
         }
@@ -295,33 +357,50 @@ pub fn analysis_recipe(track: &SourceTrack, audio: &str) -> Result<String> {
 }
 
 /// `recipe` for analysis a caller's conversion moved, so a different conversion rewrites it.
-pub fn converted_recipe(recipe: String, profile: &str, conversion: Option<crate::engine::ConvertedAudio>) -> Result<String> {
+pub fn converted_recipe(
+    recipe: String,
+    profile: &str,
+    conversion: Option<crate::engine::ConvertedAudio>,
+) -> Result<String> {
     match conversion {
         Some(made) => digest(&(recipe, profile, made.offset_ms)),
         None => Ok(recipe),
     }
 }
 
-pub fn analysis_recipe_with_revision(track: &SourceTrack, audio: &str, audio_revision: &Option<FileRevision>) -> Result<String> {
-    let revisions = track.analysis_source.as_ref().map(|base| {
-        ["DAT", "EXT", "2EX"].map(|ext| Ok((ext, revision(&base.with_extension(ext))?))).into_iter()
-            .collect::<std::io::Result<Vec<_>>>()
-    }).transpose()?;
+pub fn analysis_recipe_with_revision(
+    track: &SourceTrack,
+    audio: &str,
+    audio_revision: &Option<FileRevision>,
+) -> Result<String> {
+    let revisions = track
+        .analysis_source
+        .as_ref()
+        .map(|base| {
+            ["DAT", "EXT", "2EX"]
+                .map(|ext| Ok((ext, revision(&base.with_extension(ext))?)))
+                .into_iter()
+                .collect::<std::io::Result<Vec<_>>>()
+        })
+        .transpose()?;
     digest(&(audio, &track.cues, &track.analysis, &track.analysis_source, revisions, audio_revision, TRANSFORM_VERSION))
 }
 
 pub fn load_analysis(track: &SourceTrack) -> Result<Vec<(String, Vec<u8>)>> {
-    let Some(base) = &track.analysis_source else { return Ok(track.analysis.clone()); };
+    let Some(base) = &track.analysis_source else {
+        return Ok(track.analysis.clone());
+    };
     let mut files = Vec::new();
     for ext in ["DAT", "EXT", "2EX"] {
         let path = base.with_extension(ext);
         match std::fs::read(&path) {
             Ok(bytes) => {
                 read_bytes(&path, bytes.len() as u64);
-                rb_anlz::parse(&bytes).map_err(|e| std::io::Error::other(format!("Invalid analysis {}: {e}", path.display())))?;
+                rb_anlz::parse(&bytes)
+                    .map_err(|e| std::io::Error::other(format!("Invalid analysis {}: {e}", path.display())))?;
                 files.push((ext.to_owned(), bytes));
             }
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound && ext != "DAT" => {},
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound && ext != "DAT" => {}
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
             Err(e) => return Err(e.into()),
         }

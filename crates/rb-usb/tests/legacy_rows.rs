@@ -84,7 +84,8 @@ const REKORDBOX_ALBUM_HEADS: [[u8; 4]; 3] = [[0x80, 0, 0x00, 0], [0x80, 0, 0x20,
 fn rows_carry_their_slot_on_the_page_as_rekordboxs_do() {
     let (src, dest) = (tempfile::tempdir().unwrap(), common::stick());
     let tracks: Vec<SourceTrack> = (1..=40).map(|n| track(src.path(), n)).collect();
-    let playlists = [SourcePlaylist { id: 1, name: "All".into(), track_indices: (0..40).collect(), ..Default::default() }];
+    let playlists =
+        [SourcePlaylist { id: 1, name: "All".into(), track_indices: (0..40).collect(), ..Default::default() }];
     export(dest.path(), &tracks, &playlists).unwrap();
     let file = pdb(dest.path());
 
@@ -132,14 +133,7 @@ fn playlists_are_numbered_from_0_within_their_folder_in_both_databases() {
     ];
     export(dest.path(), &tracks, &playlists).unwrap();
 
-    let expected = [
-        ("Folder A", 0),
-        ("Inside A", 0),
-        ("Top List", 1),
-        ("Folder B", 2),
-        ("B One", 0),
-        ("B Two", 1),
-    ];
+    let expected = [("Folder A", 0), ("Inside A", 0), ("Top List", 1), ("Folder B", 2), ("B One", 0), ("B Two", 1)];
     let file = pdb(dest.path());
     let tree: Vec<(String, u32)> = rows(&file, 7)
         .iter()
@@ -151,7 +145,8 @@ fn playlists_are_numbered_from_0_within_their_folder_in_both_databases() {
         .collect();
     assert_eq!(tree, expected.map(|(name, at)| (name.to_owned(), at)));
 
-    let db = rb_onelibrary::ExportLibrary::open_read_only(&dest.path().join("PIONEER/rekordbox/exportLibrary.db")).unwrap();
+    let db =
+        rb_onelibrary::ExportLibrary::open_read_only(&dest.path().join("PIONEER/rekordbox/exportLibrary.db")).unwrap();
     let (one, _) = rb_onelibrary::playlists::read(db.connection()).unwrap();
     let mut one: Vec<(String, i64)> = one.into_iter().map(|row| (row.name, row.sequence)).collect();
     let mut want: Vec<(String, i64)> = expected.iter().map(|(name, at)| ((*name).to_owned(), i64::from(*at))).collect();
@@ -172,15 +167,18 @@ fn playlists_are_numbered_from_0_within_their_folder_in_both_databases() {
 fn track_rows_carry_the_library_ids_exportlibrary_has() {
     let (src, dest) = (tempfile::tempdir().unwrap(), common::stick());
     let tracks: Vec<SourceTrack> = [215_543_268, 116_531_033, 7].iter().map(|&n| track(src.path(), n)).collect();
-    let playlists = [SourcePlaylist { id: 1, name: "All".into(), track_indices: (0..3).collect(), ..Default::default() }];
+    let playlists =
+        [SourcePlaylist { id: 1, name: "All".into(), track_indices: (0..3).collect(), ..Default::default() }];
     let sync = rb_usb::engine::SyncSource { db_id: 441_210_509, ..Default::default() };
     rb_usb::engine::export_full(dest.path(), &tracks, &playlists, &[], None, Some(&sync), &mut |_| {}).unwrap();
 
     let file = pdb(dest.path());
-    let mut in_pdb: Vec<(u32, u32, u32)> = rows(&file, 0).iter().map(|(_, _, row)| (u4(row, 0x48), u4(row, 0x14), u4(row, 0x18))).collect();
+    let mut in_pdb: Vec<(u32, u32, u32)> =
+        rows(&file, 0).iter().map(|(_, _, row)| (u4(row, 0x48), u4(row, 0x14), u4(row, 0x18))).collect();
     in_pdb.sort();
 
-    let db = rb_onelibrary::ExportLibrary::open_read_only(&dest.path().join("PIONEER/rekordbox/exportLibrary.db")).unwrap();
+    let db =
+        rb_onelibrary::ExportLibrary::open_read_only(&dest.path().join("PIONEER/rekordbox/exportLibrary.db")).unwrap();
     let mut in_library: Vec<(u32, u32, u32)> = db
         .connection()
         .prepare("SELECT content_id, masterContentId, masterDbId FROM content")

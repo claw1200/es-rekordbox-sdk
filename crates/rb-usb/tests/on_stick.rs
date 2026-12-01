@@ -38,7 +38,11 @@ fn files_under(dir: &Path) -> Vec<String> {
     if let Ok(entries) = std::fs::read_dir(dir) {
         for entry in entries.flatten().filter(|e| !common::is_os_metadata(&e.file_name())) {
             let path = entry.path();
-            if path.is_dir() { out.extend(files_under(&path)); } else { out.push(path.to_string_lossy().into_owned()); }
+            if path.is_dir() {
+                out.extend(files_under(&path));
+            } else {
+                out.push(path.to_string_lossy().into_owned());
+            }
         }
     }
     out
@@ -60,7 +64,11 @@ fn a_track_already_on_the_stick_is_pointed_at_not_copied() {
     assert_eq!(report.reused, 1, "nothing was written for its audio");
     assert_eq!(report.bytes_copied, 0);
     assert_eq!(report.analysis_files, 1, "the analysis is still the export's to write");
-    assert!(files_under(&dest.path().join("Contents")).is_empty(), "no second copy under Contents: {:?}", files_under(&dest.path().join("Contents")));
+    assert!(
+        files_under(&dest.path().join("Contents")).is_empty(),
+        "no second copy under Contents: {:?}",
+        files_under(&dest.path().join("Contents"))
+    );
     assert_eq!(std::fs::read(&file).unwrap(), vec![1; 2048], "the file itself is untouched");
 
     let entry = recorded(dest.path(), 1);
@@ -115,10 +123,7 @@ fn dropping_a_track_never_deletes_the_librarys_own_file() {
     // Where a copy of it would go, too: before, a sync "copied" it onto
     // itself, recorded it as its own, and deleted it once deselected.
     let file = dest.path().join("Contents/TRIODE/Single/one.mp3");
-    let tracks = vec![
-        track(&file, 1, "One", "TRIODE", 1),
-        track(&src.path().join("two.mp3"), 2, "Two", "ARTBAT", 2),
-    ];
+    let tracks = vec![track(&file, 1, "One", "TRIODE", 1), track(&src.path().join("two.mp3"), 2, "Two", "ARTBAT", 2)];
     export(dest.path(), &tracks, &one_list(&tracks)).unwrap();
     let analysis = dest.path().join(recorded(dest.path(), 1).anlz_dir.trim_start_matches('/'));
     assert!(analysis.is_dir());
@@ -172,9 +177,22 @@ fn a_path_a_stick_cannot_name_is_copied_as_rekordbox_does() {
 
 /// A sync from a library: what the app does, with the stick's own history
 /// and device playlists reconciled into the selection.
-fn sync(root: &Path, tracks: &[SourceTrack], playlists: &[SourcePlaylist]) -> rb_usb::engine::Result<rb_usb::engine::ExportReport> {
-    let tree = playlists.iter().map(|p| SyncNode { id: p.id, parent: p.parent_id, attribute: u8::from(p.folder) }).collect();
-    export_full(root, tracks, playlists, &[], None, Some(&SyncSource { db_id: 123, tree, automatic: false }), &mut |_| {})
+fn sync(
+    root: &Path,
+    tracks: &[SourceTrack],
+    playlists: &[SourcePlaylist],
+) -> rb_usb::engine::Result<rb_usb::engine::ExportReport> {
+    let tree =
+        playlists.iter().map(|p| SyncNode { id: p.id, parent: p.parent_id, attribute: u8::from(p.folder) }).collect();
+    export_full(
+        root,
+        tracks,
+        playlists,
+        &[],
+        None,
+        Some(&SyncSource { db_id: 123, tree, automatic: false }),
+        &mut |_| {},
+    )
 }
 
 fn listed(id: u64, tracks: &[SourceTrack]) -> Vec<SourcePlaylist> {
@@ -183,7 +201,8 @@ fn listed(id: u64, tracks: &[SourceTrack]) -> Vec<SourcePlaylist> {
 
 /// Writes to the stick's exportLibrary.db as a player would.
 fn on_the_player(root: &Path, sql: &str) {
-    let conn = rusqlite::Connection::open(rb_usb::engine::export_root(root).join("rekordbox/exportLibrary.db")).unwrap();
+    let conn =
+        rusqlite::Connection::open(rb_usb::engine::export_root(root).join("rekordbox/exportLibrary.db")).unwrap();
     conn.pragma_update(None, "cipher", "sqlcipher").unwrap();
     conn.pragma_update(None, "legacy", 4).unwrap();
     conn.pragma_update(None, "key", rb_onelibrary::key::passphrase().unwrap()).unwrap();
@@ -215,7 +234,9 @@ fn deselect_while_the_stick_lists_it(lists_it: &str, drop_it: Option<&str>, olde
     let tracks = vec![track(&file, 1, "One", "TRIODE", 1)];
     sync(dest.path(), &tracks, &listed(10, &tracks)).unwrap();
     assert!(recorded(dest.path(), 1).in_place);
-    if older_manifest { forget_in_place(dest.path()); }
+    if older_manifest {
+        forget_in_place(dest.path());
+    }
 
     on_the_player(dest.path(), lists_it);
     let kept = sync(dest.path(), &[], &[]).expect("a sync that keeps the listed track succeeds");
@@ -240,7 +261,8 @@ fn deselect_while_the_stick_lists_it(lists_it: &str, drop_it: Option<&str>, olde
 
 const IN_HISTORY: &str = "INSERT INTO history VALUES(7,1,'Tonight',0,0); INSERT INTO history_content VALUES(7,1,1);";
 const OUT_OF_HISTORY: &str = "DELETE FROM history_content; DELETE FROM history;";
-const IN_DEVICE_PLAYLIST: &str = "INSERT INTO playlist VALUES(99,1,'On the deck',NULL,0,0); INSERT INTO playlist_content VALUES(99,1,1);";
+const IN_DEVICE_PLAYLIST: &str =
+    "INSERT INTO playlist VALUES(99,1,'On the deck',NULL,0,0); INSERT INTO playlist_content VALUES(99,1,1);";
 
 #[test]
 fn a_deselected_in_place_track_the_history_lists_stays_where_it_is() {
@@ -263,10 +285,7 @@ fn an_older_manifest_without_in_place_never_deletes_the_librarys_file() {
     let dest = common::stick();
     // Where dev and v1.2.0 copied it onto itself and recorded it as theirs.
     let file = dest.path().join("Contents/TRIODE/Single/one.mp3");
-    let tracks = vec![
-        track(&file, 1, "One", "TRIODE", 1),
-        track(&src.path().join("two.mp3"), 2, "Two", "ARTBAT", 2),
-    ];
+    let tracks = vec![track(&file, 1, "One", "TRIODE", 1), track(&src.path().join("two.mp3"), 2, "Two", "ARTBAT", 2)];
     sync(dest.path(), &tracks, &listed(10, &tracks)).unwrap();
     forget_in_place(dest.path());
     assert!(!recorded(dest.path(), 1).in_place);

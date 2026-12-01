@@ -8,7 +8,9 @@ use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
 
-use rb_usb::engine::{export_with_options, AudioConverter, ConvertedAudio, ExportOptions, Manifest, SourcePlaylist, SourceTrack};
+use rb_usb::engine::{
+    export_with_options, AudioConverter, ConvertedAudio, ExportOptions, Manifest, SourcePlaylist, SourceTrack,
+};
 
 const OFFSET_MS: i64 = 23;
 
@@ -21,11 +23,19 @@ struct Fake {
 }
 
 impl AudioConverter for Fake {
-    fn profile(&self) -> &str { "fake-mp3-320-v1" }
-    fn extension(&self) -> &str { "mp3" }
-    fn wants(&self, source: &Path) -> std::io::Result<bool> { Ok(source.extension().is_none_or(|e| e != "mp3")) }
+    fn profile(&self) -> &str {
+        "fake-mp3-320-v1"
+    }
+    fn extension(&self) -> &str {
+        "mp3"
+    }
+    fn wants(&self, source: &Path) -> std::io::Result<bool> {
+        Ok(source.extension().is_none_or(|e| e != "mp3"))
+    }
     fn convert(&self, source: &Path, destination: &Path) -> std::io::Result<ConvertedAudio> {
-        if let Some(kind) = self.fail { return Err(kind.into()) }
+        if let Some(kind) = self.fail {
+            return Err(kind.into());
+        }
         self.conversions.fetch_add(1, Ordering::SeqCst);
         std::fs::write(destination, [std::fs::read(source)?, b"-converted".to_vec()].concat())?;
         Ok(ConvertedAudio { offset_ms: OFFSET_MS, bitrate: 320, sample_rate: 44_100, bit_depth: 0 })
@@ -34,10 +44,15 @@ impl AudioConverter for Fake {
         self.shifted.lock().unwrap().push((extension.to_owned(), offset_ms));
         let anlz = rb_anlz::parse(bytes).map_err(std::io::Error::other)?;
         let Some(beats) = anlz.beat_grid() else { return Ok(bytes.to_vec()) };
-        let moved: Vec<_> = beats.into_iter().map(|b| rb_anlz::Beat { time_ms: (i64::from(b.time_ms) + offset_ms) as u32, ..b }).collect();
+        let moved: Vec<_> = beats
+            .into_iter()
+            .map(|b| rb_anlz::Beat { time_ms: (i64::from(b.time_ms) + offset_ms) as u32, ..b })
+            .collect();
         Ok(rb_anlz::AnlzBuilder::new().path("/moved").beat_grid(&moved).finish())
     }
-    fn estimate_bytes(&self, duration_sec: u64) -> u64 { duration_sec * 40_000 }
+    fn estimate_bytes(&self, duration_sec: u64) -> u64 {
+        duration_sec * 40_000
+    }
 }
 
 fn track(dir: &Path, id: u64, name: &str) -> SourceTrack {
@@ -45,7 +60,11 @@ fn track(dir: &Path, id: u64, name: &str) -> SourceTrack {
     std::fs::write(&path, vec![id as u8; 4096]).unwrap();
     let beats = [rb_anlz::Beat { beat_number: 1, tempo_x100: 12800, time_ms: 75 }];
     SourceTrack {
-        id, source_path: path, title: name.into(), artist: "Artist".into(), duration_sec: 60,
+        id,
+        source_path: path,
+        title: name.into(),
+        artist: "Artist".into(),
+        duration_sec: 60,
         analysis: vec![("DAT".into(), rb_anlz::AnlzBuilder::new().path("/x").beat_grid(&beats).finish())],
         ..Default::default()
     }
@@ -121,7 +140,8 @@ fn turning_conversion_off_puts_the_original_back() {
     assert_eq!(grid(dest.path(), back), [75]);
     assert!(!dest.path().join(mp3.trim_start_matches('/')).exists());
 
-    let review = rb_usb::engine::review::inspect_volume(dest.path(), &tracks, &[], &[], &converting).unwrap().plan.unwrap();
+    let review =
+        rb_usb::engine::review::inspect_volume(dest.path(), &tracks, &[], &[], &converting).unwrap().plan.unwrap();
     assert_eq!((review.copy, review.convert), (0, 1));
 }
 
@@ -130,15 +150,24 @@ fn a_converter_and_compatibility_together_are_refused() {
     let src = tempfile::tempdir().unwrap();
     let dest = common::stick();
     let fake = Fake::default();
-    let options = ExportOptions { converter: Some(&fake), compatibility: Some(rb_usb::engine::CompatibilityFormat::Wav), ..Default::default() };
-    let error = export_with_options(dest.path(), &[track(src.path(), 1, "First.wav")], &[], &[], &options, &mut |_| {}).unwrap_err();
+    let options = ExportOptions {
+        converter: Some(&fake),
+        compatibility: Some(rb_usb::engine::CompatibilityFormat::Wav),
+        ..Default::default()
+    };
+    let error = export_with_options(dest.path(), &[track(src.path(), 1, "First.wav")], &[], &[], &options, &mut |_| {})
+        .unwrap_err();
     assert!(matches!(error, rb_usb::engine::ExportError::Conflict(_)), "{error}");
 }
 
 fn row_size(dest: &Path, audio: &str) -> u32 {
     let bytes = std::fs::read(dest.join("PIONEER/rekordbox/export.pdb")).unwrap();
     let pdb = rb_pdb::Pdb::parse(&bytes).unwrap();
-    pdb.track_rows(pdb.table(rb_pdb::PageType::Tracks).unwrap()).iter().find(|r| r.file_path == audio).unwrap().file_size
+    pdb.track_rows(pdb.table(rb_pdb::PageType::Tracks).unwrap())
+        .iter()
+        .find(|r| r.file_path == audio)
+        .unwrap()
+        .file_size
 }
 
 #[test]
@@ -155,7 +184,10 @@ fn a_converted_name_never_lands_on_another_file() {
     let options = ExportOptions { converter: Some(&fake), ..Default::default() };
     export_with_options(dest.path(), &tracks, &[], &[], &options, &mut |_| {}).unwrap();
     let converted = entry(&Manifest::load(dest.path()).unwrap(), 1).audio.clone();
-    assert!(converted.ends_with(&format!("/First-{}.mp3", entry(&Manifest::load(dest.path()).unwrap(), 1).export_id)), "{converted}");
+    assert!(
+        converted.ends_with(&format!("/First-{}.mp3", entry(&Manifest::load(dest.path()).unwrap(), 1).export_id)),
+        "{converted}"
+    );
     assert_eq!(std::fs::read(&theirs).unwrap(), b"someone else's");
 
     export_with_options(dest.path(), &tracks, &[], &[], &options, &mut |_| {}).unwrap();
@@ -186,7 +218,8 @@ fn a_full_stick_while_converting_stops_the_export() {
     let dest = common::stick();
     let fake = Fake { fail: Some(std::io::ErrorKind::StorageFull), ..Default::default() };
     let options = ExportOptions { converter: Some(&fake), ..Default::default() };
-    assert!(export_with_options(dest.path(), &[track(src.path(), 1, "First.wav")], &[], &[], &options, &mut |_| {}).is_err());
+    assert!(export_with_options(dest.path(), &[track(src.path(), 1, "First.wav")], &[], &[], &options, &mut |_| {})
+        .is_err());
 }
 
 #[test]

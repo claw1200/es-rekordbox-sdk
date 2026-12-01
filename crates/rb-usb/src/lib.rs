@@ -243,6 +243,7 @@ pub fn recover(destination: &Path) -> Result<()> {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
     use super::*;
     use rb_model::source::{Playlist, Track};

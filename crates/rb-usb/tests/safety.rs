@@ -1,9 +1,4 @@
-#![allow(
-    clippy::pedantic,
-    clippy::unwrap_used,
-    clippy::expect_used,
-    clippy::panic
-)]
+#![allow(clippy::pedantic, clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod common;
 use rb_usb::engine::{export_full, verify, Manifest, SourcePlaylist, SourceTrack, SyncSource};
@@ -20,8 +15,16 @@ fn stopping_export_preserves_the_published_usb_library() {
         let before = std::fs::read(&db).unwrap();
         let calls = std::cell::Cell::new(0);
         let result = rb_usb::engine::export_cancellable(
-            usb.path(), &tracks, &[playlist(10, &[0, 1])], &[],
-            &rb_usb::engine::ExportOptions { sync: Some(&SyncSource { db_id: 123, tree: vec![], automatic: false }), ..Default::default() }, &mut |_| {}, &|| {
+            usb.path(),
+            &tracks,
+            &[playlist(10, &[0, 1])],
+            &[],
+            &rb_usb::engine::ExportOptions {
+                sync: Some(&SyncSource { db_id: 123, tree: vec![], automatic: false }),
+                ..Default::default()
+            },
+            &mut |_| {},
+            &|| {
                 calls.set(calls.get() + 1);
                 calls.get() >= stop_at
             },
@@ -42,20 +45,12 @@ fn track(root: &Path, id: u64) -> SourceTrack {
         title: format!("Track {id}"),
         artist: "Artist".into(),
         album: "Album".into(),
-        analysis: vec![(
-            "DAT".into(),
-            rb_anlz::AnlzBuilder::new().path("/original.mp3").finish(),
-        )],
+        analysis: vec![("DAT".into(), rb_anlz::AnlzBuilder::new().path("/original.mp3").finish())],
         ..Default::default()
     }
 }
 fn playlist(id: u64, indices: &[usize]) -> SourcePlaylist {
-    SourcePlaylist {
-        id,
-        name: format!("Playlist {id}"),
-        track_indices: indices.to_vec(),
-        ..Default::default()
-    }
+    SourcePlaylist { id, name: format!("Playlist {id}"), track_indices: indices.to_vec(), ..Default::default() }
 }
 fn sync(
     root: &Path,
@@ -72,11 +67,7 @@ fn sync(
             db_id: 123,
             tree: playlists
                 .iter()
-                .map(|p| rb_usb::engine::SyncNode {
-                    id: p.id,
-                    parent: p.parent_id,
-                    attribute: u8::from(p.folder),
-                })
+                .map(|p| rb_usb::engine::SyncNode { id: p.id, parent: p.parent_id, attribute: u8::from(p.folder) })
                 .collect(),
             automatic: false,
         }),
@@ -84,14 +75,11 @@ fn sync(
     )
 }
 fn edit(root: &Path, sql: &str) {
-    let conn = rusqlite::Connection::open(
-        rb_usb::engine::export_root(root).join("rekordbox/exportLibrary.db"),
-    )
-    .unwrap();
+    let conn =
+        rusqlite::Connection::open(rb_usb::engine::export_root(root).join("rekordbox/exportLibrary.db")).unwrap();
     conn.pragma_update(None, "cipher", "sqlcipher").unwrap();
     conn.pragma_update(None, "legacy", 4).unwrap();
-    conn.pragma_update(None, "key", rb_onelibrary::key::passphrase().unwrap())
-        .unwrap();
+    conn.pragma_update(None, "key", rb_onelibrary::key::passphrase().unwrap()).unwrap();
     conn.execute_batch(sql).unwrap();
 }
 #[test]
@@ -105,10 +93,7 @@ fn missing_source_leaves_every_existing_database_and_audio_unchanged() {
     let retained = sync(usb.path(), &[t], &[playlist(10, &[0])]).unwrap();
     assert_eq!(retained.kept_existing, 1);
     assert!(retained.verified);
-    assert_eq!(
-        pdb,
-        std::fs::read(usb.path().join("PIONEER/rekordbox/export.pdb")).unwrap()
-    );
+    assert_eq!(pdb, std::fs::read(usb.path().join("PIONEER/rekordbox/export.pdb")).unwrap());
     assert!(verify(usb.path()).unwrap().is_ok());
 }
 #[test]
@@ -127,10 +112,7 @@ fn collisions_and_unicode_names_keep_distinct_audio() {
     let m = Manifest::load(usb.path()).unwrap();
     assert_ne!(m.tracks[0].audio, m.tracks[1].audio);
     for (row, byte) in m.tracks.iter().zip([1, 2]) {
-        assert_eq!(
-            std::fs::read(usb.path().join(row.audio.trim_start_matches('/'))).unwrap(),
-            vec![byte; 128]
-        );
+        assert_eq!(std::fs::read(usb.path().join(row.audio.trim_start_matches('/'))).unwrap(), vec![byte; 128]);
     }
     sync(usb.path(), &[b, a], &[playlist(1, &[0, 1])]).unwrap();
     assert!(verify(usb.path()).unwrap().is_ok());
@@ -149,17 +131,11 @@ fn identity_is_written_and_another_master_cannot_reuse_the_manifest() {
         &[],
         &[],
         None,
-        Some(&SyncSource {
-            db_id: 999,
-            ..Default::default()
-        }),
+        Some(&SyncSource { db_id: 999, ..Default::default() }),
         &mut |_| {},
     );
     assert!(result.is_err());
-    assert_eq!(
-        rb_usb::engine::snapshot::Snapshot::read(usb.path()).unwrap(),
-        snap
-    );
+    assert_eq!(rb_usb::engine::snapshot::Snapshot::read(usb.path()).unwrap(), snap);
 }
 #[test]
 fn device_metadata_conflict_does_not_replace_either_database() {
@@ -167,16 +143,10 @@ fn device_metadata_conflict_does_not_replace_either_database() {
     let usb = common::stick();
     let t = track(src.path(), 1);
     sync(usb.path(), std::slice::from_ref(&t), &[]).unwrap();
-    edit(
-        usb.path(),
-        "UPDATE content SET title='Edited on device' WHERE content_id=1",
-    );
+    edit(usb.path(), "UPDATE content SET title='Edited on device' WHERE content_id=1");
     let before = rb_usb::engine::snapshot::Snapshot::read(usb.path()).unwrap();
     assert!(sync(usb.path(), &[t], &[]).is_err());
-    assert_eq!(
-        before,
-        rb_usb::engine::snapshot::Snapshot::read(usb.path()).unwrap()
-    );
+    assert_eq!(before, rb_usb::engine::snapshot::Snapshot::read(usb.path()).unwrap());
 }
 #[test]
 fn device_only_playlist_and_play_history_survive_deselection() {
@@ -187,13 +157,7 @@ fn device_only_playlist_and_play_history_survive_deselection() {
     edit(usb.path(),"INSERT INTO playlist VALUES(99,1,'On the deck',NULL,0,0); INSERT INTO playlist_content VALUES(99,1,1); INSERT INTO history VALUES(7,1,'Tonight',0,0); INSERT INTO history_content VALUES(7,1,1)");
     sync(usb.path(), &[], &[]).unwrap();
     let s = rb_usb::engine::snapshot::Snapshot::read(usb.path()).unwrap();
-    assert!(s
-        .one
-        .as_ref()
-        .unwrap()
-        .playlists
-        .iter()
-        .any(|p| p.name == "On the deck" && p.tracks == [1]));
+    assert!(s.one.as_ref().unwrap().playlists.iter().any(|p| p.name == "On the deck" && p.tracks == [1]));
     assert_eq!(s.history.len(), 1);
     assert_eq!(s.legacy_history.len(), 1);
     assert!(verify(usb.path()).unwrap().is_ok());
@@ -217,34 +181,16 @@ fn folders_and_playlist_ids_survive_reorder() {
     let src = tempfile::tempdir().unwrap();
     let usb = common::stick();
     let t = track(src.path(), 1);
-    let folder = SourcePlaylist {
-        id: 90,
-        name: "Sets".into(),
-        folder: true,
-        ..Default::default()
-    };
+    let folder = SourcePlaylist { id: 90, name: "Sets".into(), folder: true, ..Default::default() };
     let mut a = playlist(10, &[0]);
     a.parent_id = 90;
     let b = playlist(20, &[0]);
-    sync(
-        usb.path(),
-        std::slice::from_ref(&t),
-        &[folder.clone(), a.clone(), b.clone()],
-    )
-    .unwrap();
+    sync(usb.path(), std::slice::from_ref(&t), &[folder.clone(), a.clone(), b.clone()]).unwrap();
     let before = Manifest::load(usb.path()).unwrap();
     sync(usb.path(), &[t], &[b, folder, a]).unwrap();
     let after = Manifest::load(usb.path()).unwrap();
     for p in before.playlists {
-        assert_eq!(
-            after
-                .playlists
-                .iter()
-                .find(|n| n.library_id == p.library_id)
-                .unwrap()
-                .export_id,
-            p.export_id
-        );
+        assert_eq!(after.playlists.iter().find(|n| n.library_id == p.library_id).unwrap().export_id, p.export_id);
     }
     assert!(verify(usb.path()).unwrap().is_ok());
     let record = rb_usb::engine::sync_record::read(usb.path()).unwrap();
@@ -269,16 +215,8 @@ fn one_library_only_initialization_preserves_tracks() {
     let t = track(src.path(), 1);
     sync(usb.path(), &[t], &[playlist(10, &[0])]).unwrap();
     std::fs::remove_file(usb.path().join("PIONEER/rekordbox/export.pdb")).unwrap();
-    rb_usb::engine::create_library(
-        usb.path(),
-        None,
-        &[],
-        Some(&SyncSource {
-            db_id: 123,
-            ..Default::default()
-        }),
-    )
-    .unwrap();
+    rb_usb::engine::create_library(usb.path(), None, &[], Some(&SyncSource { db_id: 123, ..Default::default() }))
+        .unwrap();
     let check = verify(usb.path()).unwrap();
     assert!(check.is_ok());
     assert_eq!(check.tracks, 1);
@@ -296,10 +234,7 @@ fn hidden_library_stays_hidden_and_plus_only_record_is_read() {
     assert!(!usb.path().join("PIONEER").exists());
     assert!(verify(usb.path()).unwrap().is_ok());
     std::fs::remove_file(usb.path().join(".PIONEER/rekordbox/playlists3.sync")).unwrap();
-    assert_eq!(
-        rb_usb::engine::sync_record::read(usb.path()).unwrap().ticked,
-        vec![10]
-    );
+    assert_eq!(rb_usb::engine::sync_record::read(usb.path()).unwrap().ticked, vec![10]);
 }
 #[test]
 fn same_size_audio_corruption_is_repaired() {
@@ -333,22 +268,11 @@ fn legacy_only_conversion_preserves_history_and_master_identity() {
     let usb = common::stick();
     let t = track(src.path(), 1);
     sync(usb.path(), std::slice::from_ref(&t), &[playlist(10, &[0])]).unwrap();
-    edit(
-        usb.path(),
-        "INSERT INTO history VALUES(7,1,'Tonight',0,0); INSERT INTO history_content VALUES(7,1,1)",
-    );
+    edit(usb.path(), "INSERT INTO history VALUES(7,1,'Tonight',0,0); INSERT INTO history_content VALUES(7,1,1)");
     sync(usb.path(), &[t], &[playlist(10, &[0])]).unwrap();
     std::fs::remove_file(usb.path().join("PIONEER/rekordbox/exportLibrary.db")).unwrap();
-    rb_usb::engine::create_library(
-        usb.path(),
-        None,
-        &[],
-        Some(&SyncSource {
-            db_id: 123,
-            ..Default::default()
-        }),
-    )
-    .unwrap();
+    rb_usb::engine::create_library(usb.path(), None, &[], Some(&SyncSource { db_id: 123, ..Default::default() }))
+        .unwrap();
     let s = rb_usb::engine::snapshot::Snapshot::read(usb.path()).unwrap();
     assert_eq!(s.identity.get(&1), Some(&(123, 1)));
     assert_eq!(s.history.len(), 1);
@@ -363,17 +287,11 @@ fn same_size_artwork_change_and_removed_analysis_extension_are_published() {
     let artwork = src.path().join("cover.jpg");
     std::fs::write(&artwork, b"first").unwrap();
     t.artwork = Some(artwork.clone());
-    t.analysis.push((
-        "EXT".into(),
-        rb_anlz::AnlzBuilder::new().path("/original.mp3").finish(),
-    ));
+    t.analysis.push(("EXT".into(), rb_anlz::AnlzBuilder::new().path("/original.mp3").finish()));
     sync(usb.path(), std::slice::from_ref(&t), &[]).unwrap();
     let m = Manifest::load(usb.path()).unwrap();
     let image = usb.path().join(m.tracks[0].artwork.trim_start_matches('/'));
-    let ext = usb
-        .path()
-        .join(m.tracks[0].anlz_dir.trim_start_matches('/'))
-        .join("ANLZ0000.EXT");
+    let ext = usb.path().join(m.tracks[0].anlz_dir.trim_start_matches('/')).join("ANLZ0000.EXT");
     assert!(ext.exists());
     std::fs::write(artwork, b"other").unwrap();
     t.analysis.retain(|(e, _)| e != "EXT");
@@ -394,17 +312,11 @@ fn late_external_edit_aborts_publication() {
         &[playlist(10, &[0])],
         &[],
         None,
-        Some(&SyncSource {
-            db_id: 123,
-            ..Default::default()
-        }),
+        Some(&SyncSource { db_id: 123, ..Default::default() }),
         &mut |_| edit(usb.path(), "UPDATE content SET title='Changed during copy'"),
     );
     assert!(result.is_err());
-    assert_eq!(
-        pdb,
-        std::fs::read(usb.path().join("PIONEER/rekordbox/export.pdb")).unwrap()
-    );
+    assert_eq!(pdb, std::fs::read(usb.path().join("PIONEER/rekordbox/export.pdb")).unwrap());
 }
 #[test]
 fn device_only_tags_and_cue_rows_are_preserved() {
@@ -430,24 +342,43 @@ fn keep_unlisted_adds_to_the_stick_without_taking_anything_off() {
     let src = tempfile::tempdir().unwrap();
     let usb = common::stick();
     let tracks = [track(src.path(), 1), track(src.path(), 2), track(src.path(), 3)];
-    let folder = |id: u64, parent_id: u64| SourcePlaylist { id, name: format!("Folder {id}"), folder: true, parent_id, ..Default::default() };
+    let folder = |id: u64, parent_id: u64| SourcePlaylist {
+        id,
+        name: format!("Folder {id}"),
+        folder: true,
+        parent_id,
+        ..Default::default()
+    };
     let mut a = playlist(10, &[0]);
     a.parent_id = 90;
     sync(usb.path(), &tracks[..2], &[folder(90, 0), folder(91, 90), a, playlist(20, &[1])]).unwrap();
-    edit(usb.path(), "INSERT INTO playlist VALUES(99,1,'On the deck',NULL,0,0); INSERT INTO playlist_content VALUES(99,1,1)");
+    edit(
+        usb.path(),
+        "INSERT INTO playlist VALUES(99,1,'On the deck',NULL,0,0); INSERT INTO playlist_content VALUES(99,1,1)",
+    );
     let before = Manifest::load(usb.path()).unwrap();
 
-    let add = SyncSource { db_id: 123, tree: vec![rb_usb::engine::SyncNode { id: 30, parent: 0, attribute: 0 }], automatic: false };
+    let add = SyncSource {
+        db_id: 123,
+        tree: vec![rb_usb::engine::SyncNode { id: 30, parent: 0, attribute: 0 }],
+        automatic: false,
+    };
     rb_usb::engine::export_cancellable(
-        usb.path(), &tracks[2..], &[playlist(30, &[0])], &[],
+        usb.path(),
+        &tracks[2..],
+        &[playlist(30, &[0])],
+        &[],
         &rb_usb::engine::ExportOptions { sync: Some(&add), keep_unlisted: true, ..Default::default() },
-        &mut |_| {}, &|| false,
+        &mut |_| {},
+        &|| false,
     )
     .unwrap();
 
     let after = Manifest::load(usb.path()).unwrap();
-    let listed: Vec<(u64, u32, bool)> = after.playlists.iter().filter(|p| !p.device_only).map(|p| (p.library_id, p.export_id, p.folder)).collect();
-    let mut expected: Vec<(u64, u32, bool)> = before.playlists.iter().filter(|p| !p.device_only).map(|p| (p.library_id, p.export_id, p.folder)).collect();
+    let listed: Vec<(u64, u32, bool)> =
+        after.playlists.iter().filter(|p| !p.device_only).map(|p| (p.library_id, p.export_id, p.folder)).collect();
+    let mut expected: Vec<(u64, u32, bool)> =
+        before.playlists.iter().filter(|p| !p.device_only).map(|p| (p.library_id, p.export_id, p.folder)).collect();
     assert_eq!(listed[..expected.len()], expected[..], "what the stick held keeps its place, id and owner");
     expected.push((30, listed[expected.len()].1, false));
     assert_eq!(listed, expected, "the new playlist goes after them");
@@ -477,7 +408,10 @@ fn forget_our_record(usb: &Path) {
     std::fs::remove_file(usb.join("PIONEER/exportstudio/manifest.json")).unwrap();
 }
 
-fn track_on_stick<'a>(s: &'a rb_usb::engine::snapshot::Library, title: &str) -> Option<&'a rb_usb::engine::snapshot::Track> {
+fn track_on_stick<'a>(
+    s: &'a rb_usb::engine::snapshot::Library,
+    title: &str,
+) -> Option<&'a rb_usb::engine::snapshot::Track> {
     s.tracks.iter().find(|t| t.title == title)
 }
 
@@ -513,7 +447,11 @@ fn a_device_track_without_its_audio_is_kept_as_the_stick_has_it() {
         for (format, library) in [("OneLibrary", &after.one), ("Device Library", &after.legacy)] {
             let now = track_on_stick(library.as_ref().unwrap(), "Track 1")
                 .unwrap_or_else(|| panic!("{attempt} sync: Track 1 left the {format}"));
-            assert_eq!((now.id, &now.path, &now.analysis), (was.id, &was.path, &was.analysis), "{attempt} sync, {format}");
+            assert_eq!(
+                (now.id, &now.path, &now.analysis),
+                (was.id, &was.path, &was.analysis),
+                "{attempt} sync, {format}"
+            );
             assert!(track_on_stick(library.as_ref().unwrap(), "Track 2").is_some(), "{attempt} sync, {format}");
         }
         assert_eq!(after.cues, before.cues, "{attempt} sync: the player's cue stays");
@@ -539,7 +477,11 @@ fn a_device_track_in_no_playlist_is_kept_by_every_later_sync() {
         let after = rb_usb::engine::snapshot::Snapshot::read(usb.path()).unwrap();
         assert!(track_on_stick(after.one.as_ref().unwrap(), "Track 1").is_some(), "{attempt} sync dropped it");
         assert!(usb.path().join(audio.trim_start_matches('/')).is_file(), "{attempt} sync deleted its audio");
-        assert!(Manifest::load(usb.path()).unwrap().tracks.iter().any(|t| t.preserved == Some(true) && t.audio == audio));
+        assert!(Manifest::load(usb.path())
+            .unwrap()
+            .tracks
+            .iter()
+            .any(|t| t.preserved == Some(true) && t.audio == audio));
         assert!(verify(usb.path()).unwrap().is_ok());
     }
 }
@@ -557,14 +499,20 @@ fn a_track_an_older_build_carried_is_kept_by_the_next_sync() {
     let audio = Manifest::load(usb.path()).unwrap().tracks[0].audio.clone();
     forget_our_record(usb.path());
     sync(usb.path(), std::slice::from_ref(&chosen), &[playlist(20, &[0])]).unwrap();
-    let analysis = rb_usb::engine::snapshot::Snapshot::read(usb.path()).unwrap().one.as_ref().and_then(|l| track_on_stick(l, "Track 1").map(|t| t.analysis.clone())).unwrap();
+    let analysis = rb_usb::engine::snapshot::Snapshot::read(usb.path())
+        .unwrap()
+        .one
+        .as_ref()
+        .and_then(|l| track_on_stick(l, "Track 1").map(|t| t.analysis.clone()))
+        .unwrap();
     for attempt in ["second", "third"] {
         // What an older build wrote: the carried track with no flag.
         let path = usb.path().join("PIONEER/exportstudio/manifest.json");
         let mut record: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
         let mut carried = 0;
         for entry in record["tracks"].as_array_mut().unwrap() {
-            carried += usize::from(entry.as_object_mut().unwrap().remove("preserved") == Some(serde_json::Value::Bool(true)));
+            carried +=
+                usize::from(entry.as_object_mut().unwrap().remove("preserved") == Some(serde_json::Value::Bool(true)));
         }
         assert_eq!(carried, 1, "{attempt} sync: the carried track was recorded as carried");
         std::fs::write(&path, serde_json::to_vec_pretty(&record).unwrap()).unwrap();
@@ -575,11 +523,18 @@ fn a_track_an_older_build_carried_is_kept_by_the_next_sync() {
         assert_eq!(report.removed, 0, "{attempt} sync: {report:?}");
         let after = rb_usb::engine::snapshot::Snapshot::read(usb.path()).unwrap();
         for (format, library) in [("OneLibrary", &after.one), ("Device Library", &after.legacy)] {
-            assert!(track_on_stick(library.as_ref().unwrap(), "Track 1").is_some(), "{attempt} sync: Track 1 left the {format}");
+            assert!(
+                track_on_stick(library.as_ref().unwrap(), "Track 1").is_some(),
+                "{attempt} sync: Track 1 left the {format}"
+            );
         }
         assert!(usb.path().join(audio.trim_start_matches('/')).is_file(), "{attempt} sync deleted its audio");
         assert!(usb.path().join(analysis.trim_start_matches('/')).is_file(), "{attempt} sync deleted its analysis");
-        assert!(Manifest::load(usb.path()).unwrap().tracks.iter().any(|t| t.preserved == Some(true) && t.audio == audio));
+        assert!(Manifest::load(usb.path())
+            .unwrap()
+            .tracks
+            .iter()
+            .any(|t| t.preserved == Some(true) && t.audio == audio));
         assert!(verify(usb.path()).unwrap().is_ok());
     }
 }
@@ -596,7 +551,10 @@ fn a_track_we_exported_and_a_device_playlist_kept_is_removed_once_unnamed() {
     let tracks = [track(src.path(), 1), track(src.path(), 2)];
     sync(usb.path(), &tracks, &[playlist(10, &[0, 1])]).unwrap();
     let audio = Manifest::load(usb.path()).unwrap().tracks.iter().find(|t| t.library_id == 1).unwrap().audio.clone();
-    edit(usb.path(), "INSERT INTO playlist VALUES(99,1,'On the deck',NULL,0,0); INSERT INTO playlist_content VALUES(99,1,1)");
+    edit(
+        usb.path(),
+        "INSERT INTO playlist VALUES(99,1,'On the deck',NULL,0,0); INSERT INTO playlist_content VALUES(99,1,1)",
+    );
     std::fs::remove_file(usb.path().join("PIONEER/rekordbox/export.pdb")).unwrap();
     let chosen = std::slice::from_ref(&tracks[1]);
     sync(usb.path(), chosen, &[playlist(20, &[0])]).unwrap();

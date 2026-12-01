@@ -13,8 +13,8 @@ use crate::engine::converter::Target;
 use crate::engine::manifest::{track_key, Manifest};
 use crate::engine::snapshot::Snapshot;
 use crate::engine::{
-    in_place_paths, owns_library_file, path_key, previous_in_place, source_stamp, under,
-    AudioConverter, CompatibilityFormat, SourceTrack,
+    in_place_paths, owns_library_file, path_key, previous_in_place, source_stamp, under, AudioConverter,
+    CompatibilityFormat, SourceTrack,
 };
 
 /// The space a sync would use and give back on one stick.
@@ -41,14 +41,23 @@ pub struct Estimate {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum AudioAction { Reuse, Adopt, InPlace, Copy, Convert, Missing }
+pub enum AudioAction {
+    Reuse,
+    Adopt,
+    InPlace,
+    Copy,
+    Convert,
+    Missing,
+}
 
 /// The audio path of each library track the stick's database already holds
 /// for library `db_id`, by library id: the first device row naming it, as a
 /// sync ties them. Empty for no library (`db_id` 0), or when the stick's
 /// database cannot be read; the sync itself says why.
 fn held_copies(destination: &Path, db_id: u64) -> BTreeMap<u64, String> {
-    if db_id == 0 { return BTreeMap::new(); }
+    if db_id == 0 {
+        return BTreeMap::new();
+    }
     let Ok(snapshot) = Snapshot::read(destination) else { return BTreeMap::new() };
     held_copies_from(&snapshot, db_id)
 }
@@ -58,7 +67,9 @@ fn held_copies_from(snapshot: &Snapshot, db_id: u64) -> BTreeMap<u64, String> {
     let paths: BTreeMap<u32, &str> = library.tracks.iter().map(|t| (t.id, t.path.as_str())).collect();
     let mut held = BTreeMap::new();
     for (device, (db, content)) in &snapshot.identity {
-        if *db != db_id || *content == 0 { continue; }
+        if *db != db_id || *content == 0 {
+            continue;
+        }
         if let Some(path) = paths.get(device).filter(|p| !p.is_empty()) {
             held.entry(*content).or_insert_with(|| (*path).to_owned());
         }
@@ -80,8 +91,14 @@ pub fn estimate(
 
 #[allow(clippy::too_many_arguments, reason = "the export's own options, passed apart so `estimate` needs none")]
 pub(crate) fn estimate_inspected(
-    destination: &Path, db_id: u64, tracks: &[SourceTrack], delete_unlisted_music: bool,
-    compatibility: Option<CompatibilityFormat>, converter: Option<&dyn AudioConverter>, snapshot: Option<&Snapshot>, cache: Option<&crate::engine::cache::PreparationCache>,
+    destination: &Path,
+    db_id: u64,
+    tracks: &[SourceTrack],
+    delete_unlisted_music: bool,
+    compatibility: Option<CompatibilityFormat>,
+    converter: Option<&dyn AudioConverter>,
+    snapshot: Option<&Snapshot>,
+    cache: Option<&crate::engine::cache::PreparationCache>,
 ) -> Estimate {
     let previous = Manifest::load(destination).filter(|m| m.db_id == db_id);
     let previous_place = previous_in_place(destination, previous.as_ref());
@@ -110,8 +127,15 @@ pub(crate) fn estimate_inspected(
         let conversion = compatibility
             .filter(|_| !preserved)
             .map(|format| Target::Builtin(format.audio()))
-            .filter(|_| cache.map_or_else(|| rb_audio::compatibility::needs_conversion(&track.source_path).unwrap_or(false), |cache| cache.needs_conversion(&track.source_path).unwrap_or(false)))
-            .or_else(|| converter.filter(|c| !preserved && c.wants(&track.source_path).unwrap_or(false)).map(Target::External));
+            .filter(|_| {
+                cache.map_or_else(
+                    || rb_audio::compatibility::needs_conversion(&track.source_path).unwrap_or(false),
+                    |cache| cache.needs_conversion(&track.source_path).unwrap_or(false),
+                )
+            })
+            .or_else(|| {
+                converter.filter(|c| !preserved && c.wants(&track.source_path).unwrap_or(false)).map(Target::External)
+            });
         // The library's own file, already where the stick needs it; a converted copy goes beside it.
         if conversion.is_none() && on_stick.get(index).is_some_and(Option::is_some) {
             result.tracks_kept += 1;
@@ -124,9 +148,15 @@ pub(crate) fn estimate_inspected(
         // library, which the sync keeps as it is (`adopted_paths`).
         // The row reconciliation took over names the copy; failing that, the
         // first row the stick holds for the track.
-        let held_audio = track.device.as_ref().filter(|d| !d.preserve && !d.audio.is_empty()).map(|d| &d.audio).or_else(|| held.get(&track.id));
+        let held_audio = track
+            .device
+            .as_ref()
+            .filter(|d| !d.preserve && !d.audio.is_empty())
+            .map(|d| &d.audio)
+            .or_else(|| held.get(&track.id));
         let recorded_here = |audio: &String| carried.is_some_and(|c| path_key(&c.audio) == path_key(audio));
-        let adopted = conversion.is_none() && track.id != 0
+        let adopted = conversion.is_none()
+            && track.id != 0
             && held_audio.is_some_and(|audio| {
                 !recorded_here(audio)
                     && std::fs::metadata(under(destination, audio)).is_ok_and(|m| m.is_file() && m.len() == size)
@@ -140,11 +170,17 @@ pub(crate) fn estimate_inspected(
             continue;
         }
         let unchanged = carried.is_some_and(|c| {
-            !c.in_place && c.size == size && c.modified == modified && c.conversion == profile
+            !c.in_place
+                && c.size == size
+                && c.modified == modified
+                && c.conversion == profile
                 && (!matches!(conversion, Some(Target::External(_))) || c.conversion_info.is_some())
-                && crate::engine::copy_stamp(&under(destination, &c.audio)).is_ok_and(|now| crate::engine::same_copy(c.copy_stamp, now))
+                && crate::engine::copy_stamp(&under(destination, &c.audio))
+                    .is_ok_and(|now| crate::engine::same_copy(c.copy_stamp, now))
                 && previous.as_ref().and_then(|m| m.generation.as_ref()).is_none_or(|g| {
-                    g.inputs.get(&track.source_path.to_string_lossy().into_owned()).is_none_or(|old| crate::engine::incremental::revision(&track.source_path).is_ok_and(|now| now == *old))
+                    g.inputs.get(&track.source_path.to_string_lossy().into_owned()).is_none_or(|old| {
+                        crate::engine::incremental::revision(&track.source_path).is_ok_and(|now| now == *old)
+                    })
                 })
         });
         if unchanged {
@@ -163,13 +199,20 @@ pub(crate) fn estimate_inspected(
                 Target::Builtin(format) => format,
                 Target::External(converter) => return converter.estimate_bytes(u64::from(track.duration_sec)),
             };
-            if let Some(size) = cache.and_then(|cache| cache.converted_size(&track.source_path, target)) { return size; }
-            let duration = cache.and_then(|cache| cache.properties(&track.source_path).ok())
+            if let Some(size) = cache.and_then(|cache| cache.converted_size(&track.source_path, target)) {
+                return size;
+            }
+            let duration = cache
+                .and_then(|cache| cache.properties(&track.source_path).ok())
                 .and_then(|p| p.frames.zip(p.sample_rate.filter(|rate| *rate > 0)))
                 .map_or(u64::from(track.duration_sec), |(frames, rate)| frames.div_ceil(u64::from(rate)));
             match target {
-                rb_audio::compatibility::Format::Wav | rb_audio::compatibility::Format::Aiff => duration.saturating_add(1).saturating_mul(44_100 * 4).saturating_add(4096),
-                rb_audio::compatibility::Format::Mp3 => duration.saturating_add(1).saturating_mul(40_000).saturating_add(8192),
+                rb_audio::compatibility::Format::Wav | rb_audio::compatibility::Format::Aiff => {
+                    duration.saturating_add(1).saturating_mul(44_100 * 4).saturating_add(4096)
+                }
+                rb_audio::compatibility::Format::Mp3 => {
+                    duration.saturating_add(1).saturating_mul(40_000).saturating_add(8192)
+                }
             }
         });
         result.actions.insert(key, if conversion.is_some() { AudioAction::Convert } else { AudioAction::Copy });
@@ -181,8 +224,12 @@ pub(crate) fn estimate_inspected(
         for entry in manifest.tracks.iter().filter(|t| !seen.contains(&t.key())) {
             // The library's own files are never the sync's to delete, and a
             // track put on the stick on its own stays unless cleanup is on.
-            if owns_library_file(destination, entry) { continue; }
-            if !delete_unlisted_music && loose.contains(&entry.library_id) { continue; }
+            if owns_library_file(destination, entry) {
+                continue;
+            }
+            if !delete_unlisted_music && loose.contains(&entry.library_id) {
+                continue;
+            }
             result.tracks_removed += 1;
             let on_disk = std::fs::metadata(under(destination, &entry.audio)).map_or(entry.size, |m| m.len());
             result.free_bytes += on_disk;

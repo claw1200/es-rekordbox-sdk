@@ -41,7 +41,11 @@ fn track(dir: &Path, id: u64) -> SourceTrack {
     }
 }
 
-fn sync_to(dest: &Path, tracks: &[SourceTrack], playlists: &[SourcePlaylist]) -> rb_usb::engine::Result<rb_usb::engine::ExportReport> {
+fn sync_to(
+    dest: &Path,
+    tracks: &[SourceTrack],
+    playlists: &[SourcePlaylist],
+) -> rb_usb::engine::Result<rb_usb::engine::ExportReport> {
     // The library's tree names "Set", so the stick's record ties it to its
     // device playlist, as rekordbox's own record does.
     let tree = vec![rb_usb::engine::sync_record::SyncNode { id: 10, parent: 0, attribute: 0 }];
@@ -53,7 +57,12 @@ fn sync_to(dest: &Path, tracks: &[SourceTrack], playlists: &[SourcePlaylist]) ->
 /// rbxport's own record of the sync removed: a stick never synced from here.
 fn stick(src: &Path, dest: &Path) -> (Vec<SourceTrack>, Vec<SourcePlaylist>) {
     let tracks: Vec<SourceTrack> = (1..=4).map(|id| track(src, id)).collect();
-    let playlists = vec![SourcePlaylist { id: 10, name: "Set".into(), track_indices: (0..tracks.len()).collect(), ..Default::default() }];
+    let playlists = vec![SourcePlaylist {
+        id: 10,
+        name: "Set".into(),
+        track_indices: (0..tracks.len()).collect(),
+        ..Default::default()
+    }];
     sync_to(dest, &tracks, &playlists).unwrap();
     std::fs::remove_file(rb_usb::engine::Manifest::path(dest)).unwrap();
     (tracks, playlists)
@@ -61,7 +70,8 @@ fn stick(src: &Path, dest: &Path) -> (Vec<SourceTrack>, Vec<SourcePlaylist>) {
 
 /// A playlist made under one library only, holding `tracks` (device ids).
 fn create(dest: &Path, format: Format, name: &str, tracks: Vec<u32>) -> u32 {
-    let id = device_library::apply(dest, format, &Edit::Create { parent: 0, name: name.into(), folder: false }).unwrap().id;
+    let id =
+        device_library::apply(dest, format, &Edit::Create { parent: 0, name: name.into(), folder: false }).unwrap().id;
     if !tracks.is_empty() {
         device_library::apply(dest, format, &Edit::Add { playlist: id, tracks, duplicates: false }).unwrap();
     }
@@ -154,20 +164,28 @@ fn one_playlist_the_two_libraries_fill_differently_still_stops_the_first_sync() 
     let before = Snapshot::read(dest.path()).unwrap();
     let result = sync_to(dest.path(), &tracks, &selection);
     let Err(rb_usb::engine::ExportError::ReviewRequired(inspection)) = result else { panic!("{result:?}") };
-    let conflict = inspection.diagnostics.iter().find(|item|
-        item.kind == rb_model::conflict::ConflictKind::CrossFormatDivergence && item.name == "TAG LIST 367"
-    ).unwrap();
+    let conflict = inspection
+        .diagnostics
+        .iter()
+        .find(|item| {
+            item.kind == rb_model::conflict::ConflictKind::CrossFormatDivergence && item.name == "TAG LIST 367"
+        })
+        .unwrap();
     assert_eq!(conflict.severity, rb_model::conflict::Severity::Blocked);
     assert!(conflict.allowed_resolutions.is_empty());
     assert_eq!(Snapshot::read(dest.path()).unwrap(), before);
 }
 
-
 #[test]
 fn a_later_sync_keeps_a_tag_list_whose_id_the_other_library_gives_another_playlist() {
     let (src, dest) = (tempfile::tempdir().unwrap(), common::stick());
     let tracks: Vec<SourceTrack> = (1..=4).map(|id| track(src.path(), id)).collect();
-    let selection = vec![SourcePlaylist { id: 10, name: "Set".into(), track_indices: (0..tracks.len()).collect(), ..Default::default() }];
+    let selection = vec![SourcePlaylist {
+        id: 10,
+        name: "Set".into(),
+        track_indices: (0..tracks.len()).collect(),
+        ..Default::default()
+    }];
     // Synced from here before: the stick has a record of it.
     sync_to(dest.path(), &tracks, &selection).unwrap();
     let ids = device_ids(dest.path());
@@ -224,7 +242,12 @@ fn a_first_sync_keeps_two_same_named_playlists_under_other_ids_with_other_tracks
 fn a_later_sync_keeps_two_same_named_playlists_under_other_ids_with_other_tracks() {
     let (src, dest) = (tempfile::tempdir().unwrap(), common::stick());
     let tracks: Vec<SourceTrack> = (1..=4).map(|id| track(src.path(), id)).collect();
-    let selection = vec![SourcePlaylist { id: 10, name: "Set".into(), track_indices: (0..tracks.len()).collect(), ..Default::default() }];
+    let selection = vec![SourcePlaylist {
+        id: 10,
+        name: "Set".into(),
+        track_indices: (0..tracks.len()).collect(),
+        ..Default::default()
+    }];
     sync_to(dest.path(), &tracks, &selection).unwrap();
     same_name_other_id_other_tracks(dest.path());
 
@@ -305,7 +328,11 @@ fn same_named_playlists_with_the_same_tracks_under_free_ids_are_both_kept() {
 
             sync_to(dest.path(), &tracks, &selection).unwrap_or_else(|e| panic!("{case}, again: {e}"));
             let again = Snapshot::read(dest.path()).unwrap();
-            assert_eq!((&again.legacy, &again.one), (&first.legacy, &first.one), "{case}: a repeat sync changes nothing");
+            assert_eq!(
+                (&again.legacy, &again.one),
+                (&first.legacy, &first.one),
+                "{case}: a repeat sync changes nothing"
+            );
         }
     }
 }
@@ -328,7 +355,8 @@ enum Contents {
 fn matrix(collide: bool) {
     for contents in [Contents::Equal, Contents::Empty, Contents::Different, Contents::Reordered] {
         for record in [false, true] {
-            let case = format!("collide: {collide}, {contents:?}, {}", if record { "later sync" } else { "first sync" });
+            let case =
+                format!("collide: {collide}, {contents:?}, {}", if record { "later sync" } else { "first sync" });
             let (src, dest) = (tempfile::tempdir().unwrap(), common::stick());
             let (tracks, selection) = stick(src.path(), dest.path());
             if record {
@@ -370,7 +398,11 @@ fn matrix(collide: bool) {
 
             sync_to(dest.path(), &tracks, &selection).unwrap_or_else(|e| panic!("{case}, repeat sync: {e}"));
             let again = Snapshot::read(dest.path()).unwrap();
-            assert_eq!((&again.legacy, &again.one), (&first.legacy, &first.one), "{case}: a repeat sync changes nothing");
+            assert_eq!(
+                (&again.legacy, &again.one),
+                (&first.legacy, &first.one),
+                "{case}: a repeat sync changes nothing"
+            );
         }
     }
 }
@@ -398,10 +430,15 @@ fn same_named_folders_under_free_ids_are_both_kept() {
         }
         let ids = device_ids(dest.path());
         let folder = |format: Format| {
-            device_library::apply(dest.path(), format, &Edit::Create { parent: 0, name: "F".into(), folder: true }).unwrap().id
+            device_library::apply(dest.path(), format, &Edit::Create { parent: 0, name: "F".into(), folder: true })
+                .unwrap()
+                .id
         };
         let child = |format: Format, parent: u32, tracks: Vec<u32>| {
-            let id = device_library::apply(dest.path(), format, &Edit::Create { parent, name: "Gig".into(), folder: false }).unwrap().id;
+            let id =
+                device_library::apply(dest.path(), format, &Edit::Create { parent, name: "Gig".into(), folder: false })
+                    .unwrap()
+                    .id;
             device_library::apply(dest.path(), format, &Edit::Add { playlist: id, tracks, duplicates: false }).unwrap();
         };
         let pad = create(dest.path(), Format::DeviceLibrary, "Pad", vec![]);
@@ -412,7 +449,8 @@ fn same_named_folders_under_free_ids_are_both_kept() {
         device_library::apply(dest.path(), Format::DeviceLibrary, &Edit::Delete { id: pad2 }).unwrap();
         let one = folder(Format::OneLibrary);
         child(Format::OneLibrary, one, vec![ids[0]]);
-        let one_ids: Vec<u32> = device_library::read(dest.path(), Format::OneLibrary).unwrap().nodes.iter().map(|n| n.id).collect();
+        let one_ids: Vec<u32> =
+            device_library::read(dest.path(), Format::OneLibrary).unwrap().nodes.iter().map(|n| n.id).collect();
         assert!(!one_ids.contains(&legacy) && !one_ids.contains(&(legacy + 1)), "record: {record}: {one_ids:?}");
 
         let case = format!("record: {record}");

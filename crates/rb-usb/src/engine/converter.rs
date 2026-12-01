@@ -82,7 +82,10 @@ mod tests {
         let cue = |time_ms, loop_time_ms| rb_anlz::cues::ExportCue { time_ms, loop_time_ms, ..Default::default() };
         let mut cues = vec![cue(10, None), cue(1000, Some(2000)), cue(4990, Some(4995))];
         shift_cues(&mut cues, 23, 5000);
-        assert_eq!(cues.iter().map(|c| (c.time_ms, c.loop_time_ms)).collect::<Vec<_>>(), [(33, None), (1023, Some(2023)), (5000, Some(5000))]);
+        assert_eq!(
+            cues.iter().map(|c| (c.time_ms, c.loop_time_ms)).collect::<Vec<_>>(),
+            [(33, None), (1023, Some(2023)), (5000, Some(5000))]
+        );
         shift_cues(&mut cues, -40, 0);
         assert_eq!(cues[0].time_ms, 0);
     }

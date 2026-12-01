@@ -18,15 +18,25 @@ const DB_ID: u64 = 4_242;
 struct ToMp3;
 
 impl AudioConverter for ToMp3 {
-    fn profile(&self) -> &str { "to-mp3-v1" }
-    fn extension(&self) -> &str { "mp3" }
-    fn wants(&self, source: &Path) -> std::io::Result<bool> { Ok(source.extension().is_none_or(|e| e != "mp3")) }
+    fn profile(&self) -> &str {
+        "to-mp3-v1"
+    }
+    fn extension(&self) -> &str {
+        "mp3"
+    }
+    fn wants(&self, source: &Path) -> std::io::Result<bool> {
+        Ok(source.extension().is_none_or(|e| e != "mp3"))
+    }
     fn convert(&self, source: &Path, destination: &Path) -> std::io::Result<ConvertedAudio> {
         std::fs::write(destination, [std::fs::read(source)?, b"-mp3".to_vec()].concat())?;
         Ok(ConvertedAudio { offset_ms: 0, bitrate: 320, sample_rate: 44_100, bit_depth: 0 })
     }
-    fn shift_analysis(&self, _: &str, bytes: &[u8], _: i64) -> std::io::Result<Vec<u8>> { Ok(bytes.to_vec()) }
-    fn estimate_bytes(&self, duration_sec: u64) -> u64 { duration_sec * 40_000 }
+    fn shift_analysis(&self, _: &str, bytes: &[u8], _: i64) -> std::io::Result<Vec<u8>> {
+        Ok(bytes.to_vec())
+    }
+    fn estimate_bytes(&self, duration_sec: u64) -> u64 {
+        duration_sec * 40_000
+    }
 }
 
 fn library_track(src: &Path, id: u64) -> SourceTrack {
@@ -75,15 +85,31 @@ fn other_writers_copy(dest: &Path, track: &SourceTrack) -> SourceTrack {
     }
 }
 
-fn sync(dest: &Path, tracks: &[SourceTrack], playlists: &[SourcePlaylist], converter: Option<&dyn AudioConverter>) -> rb_usb::engine::Result<rb_usb::engine::ExportReport> {
+fn sync(
+    dest: &Path,
+    tracks: &[SourceTrack],
+    playlists: &[SourcePlaylist],
+    converter: Option<&dyn AudioConverter>,
+) -> rb_usb::engine::Result<rb_usb::engine::ExportReport> {
     let source = SyncSource { db_id: DB_ID, ..Default::default() };
-    export_with_options(dest, tracks, playlists, &[], &ExportOptions { sync: Some(&source), converter, ..Default::default() }, &mut |_| {})
+    export_with_options(
+        dest,
+        tracks,
+        playlists,
+        &[],
+        &ExportOptions { sync: Some(&source), converter, ..Default::default() },
+        &mut |_| {},
+    )
 }
 
 fn audio_files(dest: &Path) -> Vec<PathBuf> {
     fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
         for entry in std::fs::read_dir(dir).unwrap().flatten().filter(|e| !common::is_os_metadata(&e.file_name())) {
-            if entry.path().is_dir() { walk(&entry.path(), out) } else { out.push(entry.path()) }
+            if entry.path().is_dir() {
+                walk(&entry.path(), out)
+            } else {
+                out.push(entry.path())
+            }
         }
     }
     let mut out = Vec::new();
@@ -96,11 +122,16 @@ fn audio_files(dest: &Path) -> Vec<PathBuf> {
 /// another writer, so each library track has two rows on the stick.
 fn stick_with_both_copies(src: &Path, dest: &Path) -> (Vec<SourceTrack>, Vec<SourcePlaylist>) {
     let tracks = vec![library_track(src, 1), library_track(src, 2)];
-    let playlists = vec![SourcePlaylist { id: 10, name: "Set".into(), track_indices: vec![0, 1], ..Default::default() }];
+    let playlists =
+        vec![SourcePlaylist { id: 10, name: "Set".into(), track_indices: vec![0, 1], ..Default::default() }];
     let mut both = tracks.clone();
     both.extend(tracks.iter().map(|track| other_writers_copy(dest, track)));
     sync(dest, &both, &playlists, Some(&ToMp3)).unwrap();
-    assert_eq!(Snapshot::read(dest).unwrap().legacy.unwrap().tracks.len(), 4, "the stick starts with two rows per track");
+    assert_eq!(
+        Snapshot::read(dest).unwrap().legacy.unwrap().tracks.len(),
+        4,
+        "the stick starts with two rows per track"
+    );
     (tracks, playlists)
 }
 
@@ -116,7 +147,10 @@ fn a_sync_without_conversion_reuses_the_other_writers_copies_and_drops_its_own()
     assert_eq!(library.tracks.len(), 2, "one row per library track");
     let files = audio_files(dest.path());
     assert_eq!(files.len(), 2, "{files:?}");
-    assert!(files.iter().all(|file| file.extension().is_some_and(|e| e == "wav")), "the converted copies are gone: {files:?}");
+    assert!(
+        files.iter().all(|file| file.extension().is_some_and(|e| e == "wav")),
+        "the converted copies are gone: {files:?}"
+    );
     assert!(!dest.path().join("PIONEER/USBANLZ/P0FF").exists(), "the other writer's analysis goes with its rows");
     assert!(rb_usb::engine::verify(dest.path()).unwrap().is_ok());
 }
@@ -153,10 +187,17 @@ fn a_playlist_another_writer_exported_is_taken_over_not_duplicated() {
     let (src, dest) = (tempfile::tempdir().unwrap(), common::stick());
     let tracks = vec![library_track(src.path(), 1), library_track(src.path(), 2)];
     let theirs: Vec<SourceTrack> = tracks.iter().map(|track| other_writers_copy(dest.path(), track)).collect();
-    let their_playlist = SourcePlaylist { id: 99, name: "Set".into(), device_only: true, track_indices: vec![0, 1], ..Default::default() };
+    let their_playlist = SourcePlaylist {
+        id: 99,
+        name: "Set".into(),
+        device_only: true,
+        track_indices: vec![0, 1],
+        ..Default::default()
+    };
     sync(dest.path(), &theirs, &[their_playlist], None).unwrap();
 
-    let playlists = vec![SourcePlaylist { id: 10, name: "Set".into(), track_indices: vec![0, 1], ..Default::default() }];
+    let playlists =
+        vec![SourcePlaylist { id: 10, name: "Set".into(), track_indices: vec![0, 1], ..Default::default() }];
     let report = sync(dest.path(), &tracks, &playlists, None).unwrap();
 
     assert_eq!(report.bytes_copied, 0);

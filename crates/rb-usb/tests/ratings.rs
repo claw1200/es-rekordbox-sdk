@@ -1,5 +1,5 @@
 //! OneLibrary stores star counts, independently of rekordbox XML's 51 scale.
-#![allow(clippy::pedantic, clippy::unwrap_used, clippy::expect_used)]
+#![allow(clippy::pedantic, clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod common;
 
@@ -28,12 +28,10 @@ fn exported_one_library_ratings_are_raw_star_counts() {
     let usb = common::stick();
     export_stars(usb.path(), source.path());
 
-    let db = rb_onelibrary::ExportLibrary::open_read_only(
-        &usb.path().join("PIONEER/rekordbox/exportLibrary.db"),
-    ).unwrap();
+    let db =
+        rb_onelibrary::ExportLibrary::open_read_only(&usb.path().join("PIONEER/rekordbox/exportLibrary.db")).unwrap();
     let mut query = db.connection().prepare("SELECT rating FROM content ORDER BY content_id").unwrap();
-    let ratings: Vec<i64> = query.query_map([], |row| row.get(0)).unwrap()
-        .collect::<Result<_, _>>().unwrap();
+    let ratings: Vec<i64> = query.query_map([], |row| row.get(0)).unwrap().collect::<Result<_, _>>().unwrap();
     assert_eq!(ratings, vec![0, 1, 2, 3, 4, 5]);
 }
 
@@ -77,7 +75,10 @@ fn resync_repairs_the_old_xml_scale_without_discarding_other_device_edits() {
     export_stars(usb.path(), source.path());
     let snapshot = rb_usb::engine::snapshot::Snapshot::read(usb.path()).unwrap();
     assert_eq!(snapshot.one, snapshot.legacy);
-    assert_eq!(snapshot.one.unwrap().tracks.iter().map(|track| track.rating).collect::<Vec<_>>(), vec![0, 1, 2, 3, 4, 5]);
+    assert_eq!(
+        snapshot.one.unwrap().tracks.iter().map(|track| track.rating).collect::<Vec<_>>(),
+        vec![0, 1, 2, 3, 4, 5]
+    );
 
     let db = rusqlite::Connection::open(usb.path().join("PIONEER/rekordbox/exportLibrary.db")).unwrap();
     db.pragma_update(None, "cipher", "sqlcipher").unwrap();
@@ -85,23 +86,25 @@ fn resync_repairs_the_old_xml_scale_without_discarding_other_device_edits() {
     db.pragma_update(None, "key", rb_onelibrary::key::passphrase().unwrap()).unwrap();
     db.execute("UPDATE content SET rating=rating*51, djComment='Device edit' WHERE content_id=6", []).unwrap();
     drop(db);
-    let tracks = (0..=5).map(|rating| rb_usb::engine::SourceTrack {
-        source_path: source.path().join(format!("stars-{rating}.mp3")), title: format!("Stars {rating}"), rating,
-        analysis: vec![("DAT".into(), rb_anlz::AnlzBuilder::new().path("/x.mp3").finish())], ..Default::default()
-    }).collect::<Vec<_>>();
+    let tracks = (0..=5)
+        .map(|rating| rb_usb::engine::SourceTrack {
+            source_path: source.path().join(format!("stars-{rating}.mp3")),
+            title: format!("Stars {rating}"),
+            rating,
+            analysis: vec![("DAT".into(), rb_anlz::AnlzBuilder::new().path("/x.mp3").finish())],
+            ..Default::default()
+        })
+        .collect::<Vec<_>>();
     let before = rb_usb::engine::snapshot::Snapshot::read(usb.path()).unwrap();
     let result = rb_usb::engine::export(usb.path(), &tracks, &[]);
     let Err(rb_usb::engine::ExportError::ReviewRequired(inspection)) = result else { panic!("{result:?}") };
-    assert!(inspection.diagnostics.iter().any(|item|
-        item.kind == rb_model::conflict::ConflictKind::MetadataChanged && item.fields.contains(&"comment".to_owned())
-    ));
+    assert!(inspection.diagnostics.iter().any(|item| item.kind == rb_model::conflict::ConflictKind::MetadataChanged
+        && item.fields.contains(&"comment".to_owned())));
     assert_eq!(rb_usb::engine::snapshot::Snapshot::read(usb.path()).unwrap(), before);
 }
 
 fn raw_one_library_ratings(root: &Path) -> Vec<i64> {
-    let db = rb_onelibrary::ExportLibrary::open_read_only(
-        &root.join("PIONEER/rekordbox/exportLibrary.db"),
-    ).unwrap();
+    let db = rb_onelibrary::ExportLibrary::open_read_only(&root.join("PIONEER/rekordbox/exportLibrary.db")).unwrap();
     let mut query = db.connection().prepare("SELECT rating FROM content ORDER BY content_id").unwrap();
     let ratings = query.query_map([], |row| row.get(0)).unwrap().collect::<Result<_, _>>().unwrap();
     ratings

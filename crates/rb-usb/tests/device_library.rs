@@ -37,7 +37,13 @@ fn stick(src: &Path, dest: &Path) {
     let tracks: Vec<SourceTrack> = (1..=4).map(|i| track(src, i, &format!("Track {i}"))).collect();
     let playlists = vec![
         SourcePlaylist { id: 10, name: "Sets".into(), folder: true, ..Default::default() },
-        SourcePlaylist { id: 11, name: "Friday".into(), parent_id: 10, track_indices: vec![0, 1], ..Default::default() },
+        SourcePlaylist {
+            id: 11,
+            name: "Friday".into(),
+            parent_id: 10,
+            track_indices: vec![0, 1],
+            ..Default::default()
+        },
         SourcePlaylist { id: 12, name: "Warm Up".into(), track_indices: vec![2], ..Default::default() },
     ];
     export(dest, &tracks, &playlists).unwrap();
@@ -81,7 +87,10 @@ fn both_libraries_of_an_export_read_as_the_same_tree() {
     assert_eq!(legacy.depth(legacy.nodes[1].id), 1);
     assert_eq!(legacy.tracks.len(), 4);
     let first = legacy.track(legacy.nodes[1].tracks[0]).unwrap();
-    assert_eq!((first.title.as_str(), first.artist.as_str(), first.bpm_x100, first.rating), ("Track 1", "TRIODE", 12_800, 4));
+    assert_eq!(
+        (first.title.as_str(), first.artist.as_str(), first.bpm_x100, first.rating),
+        ("Track 1", "TRIODE", 12_800, 4)
+    );
     // Both name the desktop track each one was exported from: OneLibrary's
     // masterContentId, export.pdb's MASTERCONTENTID at 0x14 (#342).
     let mut masters: Vec<u64> = one.tracks.iter().map(|t| t.master_content_id).collect();
@@ -101,16 +110,29 @@ fn both_libraries_name_each_tracks_analysis_and_artwork_on_the_stick() {
     let mut tracks: Vec<SourceTrack> = (1..=2).map(|i| track(src.path(), i, &format!("Track {i}"))).collect();
     tracks[0].artwork = Some(image);
     tracks[1].analysis.clear();
-    export(dest.path(), &tracks, &[SourcePlaylist { id: 10, name: "Set".into(), track_indices: vec![0, 1], ..Default::default() }]).unwrap();
+    export(
+        dest.path(),
+        &tracks,
+        &[SourcePlaylist { id: 10, name: "Set".into(), track_indices: vec![0, 1], ..Default::default() }],
+    )
+    .unwrap();
     for format in [Format::DeviceLibrary, Format::OneLibrary] {
         let library = device_library::read(dest.path(), format).unwrap();
         let by_title = |title: &str| library.tracks.iter().find(|t| t.title == title).unwrap().clone();
         let (art, bare) = (by_title("Track 1"), by_title("Track 2"));
-        assert!(art.analysis_path.starts_with("/PIONEER/USBANLZ/") && art.analysis_path.ends_with("ANLZ0000.DAT"), "{format:?}: {}", art.analysis_path);
+        assert!(
+            art.analysis_path.starts_with("/PIONEER/USBANLZ/") && art.analysis_path.ends_with("ANLZ0000.DAT"),
+            "{format:?}: {}",
+            art.analysis_path
+        );
         assert!(dest.path().join(art.analysis_path.trim_start_matches('/')).is_file(), "{format:?}");
         assert_eq!(art.artwork_path, "/PIONEER/Artwork/00001/a1.jpg", "{format:?}");
         assert!(dest.path().join(art.artwork_path.trim_start_matches('/')).is_file(), "{format:?}");
-        assert_eq!((bare.analysis_path.as_str(), bare.artwork_path.as_str()), ("", ""), "{format:?}: an unanalysed track without artwork names neither");
+        assert_eq!(
+            (bare.analysis_path.as_str(), bare.artwork_path.as_str()),
+            ("", ""),
+            "{format:?}: an unanalysed track without artwork names neither"
+        );
     }
 }
 
@@ -123,9 +145,19 @@ fn an_edit_changes_its_own_library_and_leaves_the_other_byte_for_byte() {
         let audio = std::fs::read(dest.path().join("Contents/TRIODE/Single/source-1.mp3")).unwrap();
 
         let sets = id_of(dest.path(), format, "Sets");
-        let created = device_library::apply(dest.path(), format, &Edit::Create { parent: sets, name: "Saturday".into(), folder: false }).unwrap();
+        let created = device_library::apply(
+            dest.path(),
+            format,
+            &Edit::Create { parent: sets, name: "Saturday".into(), folder: false },
+        )
+        .unwrap();
         assert_eq!(created.changed, 1);
-        device_library::apply(dest.path(), format, &Edit::Add { playlist: created.id, tracks: vec![4, 3], duplicates: false }).unwrap();
+        device_library::apply(
+            dest.path(),
+            format,
+            &Edit::Add { playlist: created.id, tracks: vec![4, 3], duplicates: false },
+        )
+        .unwrap();
         let warm = id_of(dest.path(), format, "Warm Up");
         device_library::apply(dest.path(), format, &Edit::Rename { id: warm, name: "Opening".into() }).unwrap();
 
@@ -151,9 +183,21 @@ fn the_same_edits_made_in_both_libraries_leave_a_stick_that_verifies() {
     let (src, dest) = (tempfile::tempdir().unwrap(), common::stick());
     stick(src.path(), dest.path());
     for format in [Format::DeviceLibrary, Format::OneLibrary] {
-        let folder = device_library::apply(dest.path(), format, &Edit::Create { parent: 0, name: "Gigs".into(), folder: true }).unwrap();
-        let list = device_library::apply(dest.path(), format, &Edit::Create { parent: folder.id, name: "Club".into(), folder: false }).unwrap();
-        device_library::apply(dest.path(), format, &Edit::Add { playlist: list.id, tracks: vec![1, 2, 3], duplicates: false }).unwrap();
+        let folder =
+            device_library::apply(dest.path(), format, &Edit::Create { parent: 0, name: "Gigs".into(), folder: true })
+                .unwrap();
+        let list = device_library::apply(
+            dest.path(),
+            format,
+            &Edit::Create { parent: folder.id, name: "Club".into(), folder: false },
+        )
+        .unwrap();
+        device_library::apply(
+            dest.path(),
+            format,
+            &Edit::Add { playlist: list.id, tracks: vec![1, 2, 3], duplicates: false },
+        )
+        .unwrap();
         device_library::apply(dest.path(), format, &Edit::Remove { playlist: list.id, tracks: vec![2] }).unwrap();
         let friday = id_of(dest.path(), format, "Friday");
         device_library::apply(dest.path(), format, &Edit::Remove { playlist: friday, tracks: vec![1] }).unwrap();
@@ -212,15 +256,24 @@ fn a_track_added_again_is_a_second_entry_as_rekordbox_writes_it() {
     entries.sort_unstable();
     assert_eq!(entries, vec![(1, 1), (2, 2), (3, 3), (4, 2), (5, 3), (6, 4)]);
 
-    let library = rb_onelibrary::ExportLibrary::open_read_only(&dest.path().join("PIONEER/rekordbox/exportLibrary.db")).unwrap();
+    let library =
+        rb_onelibrary::ExportLibrary::open_read_only(&dest.path().join("PIONEER/rekordbox/exportLibrary.db")).unwrap();
     let mut statement = library
         .connection()
         .prepare("SELECT content_id, sequenceNo FROM playlist_content WHERE playlist_id = ?1 ORDER BY sequenceNo")
         .unwrap();
-    let rows: Vec<(i64, i64)> = statement.query_map([i64::from(p186)], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().map(Result::unwrap).collect();
+    let rows: Vec<(i64, i64)> =
+        statement.query_map([i64::from(p186)], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().map(Result::unwrap).collect();
     assert_eq!(rows, vec![(1, 1), (2, 2), (3, 3), (1, 4)]);
 
-    let q186 = |format| device_library::read(dest.path(), format).unwrap().node(id_of(dest.path(), format, "Q186")).unwrap().tracks.clone();
+    let q186 = |format| {
+        device_library::read(dest.path(), format)
+            .unwrap()
+            .node(id_of(dest.path(), format, "Q186"))
+            .unwrap()
+            .tracks
+            .clone()
+    };
     assert_eq!((q186(pdb), q186(one)), (vec![3], vec![3]));
 }
 
@@ -228,14 +281,34 @@ fn a_track_added_again_is_a_second_entry_as_rekordbox_writes_it() {
 fn a_large_playlist_grows_and_shrinks_across_pages() {
     let (src, dest) = (tempfile::tempdir().unwrap(), common::stick());
     let tracks: Vec<SourceTrack> = (1..=600).map(|i| track(src.path(), i, &format!("T{i}"))).collect();
-    export(dest.path(), &tracks, &[SourcePlaylist { id: 1, name: "All".into(), track_indices: (0..600).collect(), ..Default::default() }]).unwrap();
+    export(
+        dest.path(),
+        &tracks,
+        &[SourcePlaylist { id: 1, name: "All".into(), track_indices: (0..600).collect(), ..Default::default() }],
+    )
+    .unwrap();
     let all = id_of(dest.path(), Format::DeviceLibrary, "All");
-    let copy = device_library::apply(dest.path(), Format::DeviceLibrary, &Edit::Create { parent: 0, name: "Copy".into(), folder: false }).unwrap();
-    device_library::apply(dest.path(), Format::DeviceLibrary, &Edit::Add { playlist: copy.id, tracks: (1..=600).collect(), duplicates: false }).unwrap();
+    let copy = device_library::apply(
+        dest.path(),
+        Format::DeviceLibrary,
+        &Edit::Create { parent: 0, name: "Copy".into(), folder: false },
+    )
+    .unwrap();
+    device_library::apply(
+        dest.path(),
+        Format::DeviceLibrary,
+        &Edit::Add { playlist: copy.id, tracks: (1..=600).collect(), duplicates: false },
+    )
+    .unwrap();
     let read = device_library::read(dest.path(), Format::DeviceLibrary).unwrap();
     assert_eq!(read.node(copy.id).unwrap().tracks.len(), 600);
     assert_eq!(read.node(all).unwrap().tracks, (1..=600).collect::<Vec<u32>>());
-    device_library::apply(dest.path(), Format::DeviceLibrary, &Edit::Remove { playlist: all, tracks: (1..=599).collect() }).unwrap();
+    device_library::apply(
+        dest.path(),
+        Format::DeviceLibrary,
+        &Edit::Remove { playlist: all, tracks: (1..=599).collect() },
+    )
+    .unwrap();
     let read = device_library::read(dest.path(), Format::DeviceLibrary).unwrap();
     assert_eq!(read.node(all).unwrap().tracks, vec![600]);
     assert_eq!(read.node(copy.id).unwrap().tracks.len(), 600);
@@ -250,10 +323,21 @@ fn a_refused_edit_writes_nothing() {
     let before = (db(dest.path(), Format::DeviceLibrary), db(dest.path(), Format::OneLibrary));
     let friday = id_of(dest.path(), Format::DeviceLibrary, "Friday");
     for format in [Format::DeviceLibrary, Format::OneLibrary] {
-        assert!(device_library::apply(dest.path(), format, &Edit::Add { playlist: friday, tracks: vec![99], duplicates: false }).is_err());
-        assert!(device_library::apply(dest.path(), format, &Edit::Create { parent: friday, name: "x".into(), folder: false }).is_err());
+        assert!(device_library::apply(
+            dest.path(),
+            format,
+            &Edit::Add { playlist: friday, tracks: vec![99], duplicates: false }
+        )
+        .is_err());
+        assert!(device_library::apply(
+            dest.path(),
+            format,
+            &Edit::Create { parent: friday, name: "x".into(), folder: false }
+        )
+        .is_err());
         assert!(device_library::apply(dest.path(), format, &Edit::Rename { id: 404, name: "x".into() }).is_err());
-        let unchanged = device_library::apply(dest.path(), format, &Edit::Rename { id: friday, name: "Friday".into() }).unwrap();
+        let unchanged =
+            device_library::apply(dest.path(), format, &Edit::Rename { id: friday, name: "Friday".into() }).unwrap();
         assert_eq!(unchanged.changed, 0);
     }
     assert_eq!((db(dest.path(), Format::DeviceLibrary), db(dest.path(), Format::OneLibrary)), before);
@@ -266,8 +350,18 @@ fn a_playlist_made_on_the_device_survives_the_next_sync() {
     let playlists = vec![SourcePlaylist { id: 1, name: "Set".into(), track_indices: vec![0, 1], ..Default::default() }];
     export(dest.path(), &tracks, &playlists).unwrap();
     for format in [Format::DeviceLibrary, Format::OneLibrary] {
-        let made = device_library::apply(dest.path(), format, &Edit::Create { parent: 0, name: "Made on the stick".into(), folder: false }).unwrap();
-        device_library::apply(dest.path(), format, &Edit::Add { playlist: made.id, tracks: vec![2], duplicates: false }).unwrap();
+        let made = device_library::apply(
+            dest.path(),
+            format,
+            &Edit::Create { parent: 0, name: "Made on the stick".into(), folder: false },
+        )
+        .unwrap();
+        device_library::apply(
+            dest.path(),
+            format,
+            &Edit::Add { playlist: made.id, tracks: vec![2], duplicates: false },
+        )
+        .unwrap();
     }
     // The same selection synced again keeps what the stick gained.
     export(dest.path(), &tracks, &playlists).unwrap();
@@ -292,7 +386,8 @@ fn a_hidden_root_stick_is_edited_where_it_is() {
     )
     .unwrap();
     for format in [Format::DeviceLibrary, Format::OneLibrary] {
-        device_library::apply(dest.path(), format, &Edit::Create { parent: 0, name: "New".into(), folder: false }).unwrap();
+        device_library::apply(dest.path(), format, &Edit::Create { parent: 0, name: "New".into(), folder: false })
+            .unwrap();
         assert!(shape(dest.path(), format).iter().any(|n| n.2 == "New"));
     }
     assert!(!dest.path().join("PIONEER").exists(), "no second library root may appear");
@@ -304,7 +399,13 @@ fn rig_stick(src: &Path, dest: &Path) {
     let tracks: Vec<SourceTrack> = (1..=4).map(|i| track(src, i, &format!("Track {i}"))).collect();
     let playlists = vec![
         SourcePlaylist { id: 10, name: "Folder A".into(), folder: true, ..Default::default() },
-        SourcePlaylist { id: 11, name: "Inside A".into(), parent_id: 10, track_indices: vec![0, 1], ..Default::default() },
+        SourcePlaylist {
+            id: 11,
+            name: "Inside A".into(),
+            parent_id: 10,
+            track_indices: vec![0, 1],
+            ..Default::default()
+        },
         SourcePlaylist { id: 12, name: "Top List".into(), track_indices: vec![2, 3, 0], ..Default::default() },
     ];
     export(dest, &tracks, &playlists).unwrap();
@@ -348,32 +449,77 @@ fn the_rigs_rekordbox_edits_leave_the_same_rows_here() {
     rig_stick(src.path(), dest.path());
     let d = dest.path();
     // What rekordbox read before any edit [OBS rig-stick-0-connected].
-    assert_eq!(rows(d, Format::DeviceLibrary), vec![row(1, 0, 1, "Folder A", &[]), row(2, 1, 2, "Inside A", &[1, 2]), row(3, 0, 3, "Top List", &[3, 4, 1])]);
-    assert_eq!(rows(d, Format::OneLibrary), vec![row(1, 0, 0, "Folder A", &[]), row(2, 1, 1, "Inside A", &[1, 2]), row(3, 0, 2, "Top List", &[3, 4, 1])]);
+    assert_eq!(
+        rows(d, Format::DeviceLibrary),
+        vec![row(1, 0, 1, "Folder A", &[]), row(2, 1, 2, "Inside A", &[1, 2]), row(3, 0, 3, "Top List", &[3, 4, 1])]
+    );
+    assert_eq!(
+        rows(d, Format::OneLibrary),
+        vec![row(1, 0, 0, "Folder A", &[]), row(2, 1, 1, "Inside A", &[1, 2]), row(3, 0, 2, "Top List", &[3, 4, 1])]
+    );
 
     let pdb = Format::DeviceLibrary;
-    let made = device_library::apply(d, pdb, &Edit::Create { parent: 0, name: "Untitled Playlist".into(), folder: false }).unwrap();
+    let made =
+        device_library::apply(d, pdb, &Edit::Create { parent: 0, name: "Untitled Playlist".into(), folder: false })
+            .unwrap();
     assert_eq!(made.id, 4);
     device_library::apply(d, pdb, &Edit::Rename { id: 4, name: "RB New".into() }).unwrap();
-    assert_eq!(rows(d, pdb), vec![row(1, 0, 2, "Folder A", &[]), row(2, 1, 2, "Inside A", &[1, 2]), row(3, 0, 4, "Top List", &[3, 4, 1]), row(4, 0, 0, "RB New", &[])]);
+    assert_eq!(
+        rows(d, pdb),
+        vec![
+            row(1, 0, 2, "Folder A", &[]),
+            row(2, 1, 2, "Inside A", &[1, 2]),
+            row(3, 0, 4, "Top List", &[3, 4, 1]),
+            row(4, 0, 0, "RB New", &[])
+        ]
+    );
     device_library::apply(d, pdb, &Edit::Create { parent: 0, name: "Untitled Folder".into(), folder: true }).unwrap();
     device_library::apply(d, pdb, &Edit::Add { playlist: 4, tracks: vec![3], duplicates: false }).unwrap();
     device_library::apply(d, pdb, &Edit::Remove { playlist: 3, tracks: vec![4] }).unwrap();
     device_library::apply(d, pdb, &Edit::Rename { id: 3, name: "Top Renamed".into() }).unwrap();
-    assert_eq!(rows(d, pdb), vec![
-        row(1, 0, 3, "Folder A", &[]), row(2, 1, 2, "Inside A", &[1, 2]), row(3, 0, 5, "Top Renamed", &[3, 1]),
-        row(4, 0, 1, "RB New", &[3]), row(5, 0, 0, "Untitled Folder", &[]),
-    ]);
+    assert_eq!(
+        rows(d, pdb),
+        vec![
+            row(1, 0, 3, "Folder A", &[]),
+            row(2, 1, 2, "Inside A", &[1, 2]),
+            row(3, 0, 5, "Top Renamed", &[3, 1]),
+            row(4, 0, 1, "RB New", &[3]),
+            row(5, 0, 0, "Untitled Folder", &[]),
+        ]
+    );
     device_library::apply(d, pdb, &Edit::Delete { id: 4 }).unwrap();
-    assert_eq!(rows(d, pdb), vec![row(1, 0, 1, "Folder A", &[]), row(2, 1, 2, "Inside A", &[1, 2]), row(3, 0, 2, "Top Renamed", &[3, 1]), row(5, 0, 0, "Untitled Folder", &[])]);
+    assert_eq!(
+        rows(d, pdb),
+        vec![
+            row(1, 0, 1, "Folder A", &[]),
+            row(2, 1, 2, "Inside A", &[1, 2]),
+            row(3, 0, 2, "Top Renamed", &[3, 1]),
+            row(5, 0, 0, "Untitled Folder", &[])
+        ]
+    );
     // None of that touched OneLibrary, as none of it touched rekordbox's.
-    assert_eq!(rows(d, Format::OneLibrary), vec![row(1, 0, 0, "Folder A", &[]), row(2, 1, 1, "Inside A", &[1, 2]), row(3, 0, 2, "Top List", &[3, 4, 1])]);
+    assert_eq!(
+        rows(d, Format::OneLibrary),
+        vec![row(1, 0, 0, "Folder A", &[]), row(2, 1, 1, "Inside A", &[1, 2]), row(3, 0, 2, "Top List", &[3, 4, 1])]
+    );
 
     let one = Format::OneLibrary;
-    device_library::apply(d, one, &Edit::Create { parent: 0, name: "Untitled Playlist".into(), folder: false }).unwrap();
-    assert_eq!(rows(d, one), vec![row(1, 0, 1, "Folder A", &[]), row(2, 1, 1, "Inside A", &[1, 2]), row(3, 0, 3, "Top List", &[3, 4, 1]), row(4, 0, 0, "Untitled Playlist", &[])]);
+    device_library::apply(d, one, &Edit::Create { parent: 0, name: "Untitled Playlist".into(), folder: false })
+        .unwrap();
+    assert_eq!(
+        rows(d, one),
+        vec![
+            row(1, 0, 1, "Folder A", &[]),
+            row(2, 1, 1, "Inside A", &[1, 2]),
+            row(3, 0, 3, "Top List", &[3, 4, 1]),
+            row(4, 0, 0, "Untitled Playlist", &[])
+        ]
+    );
     device_library::apply(d, one, &Edit::Delete { id: 4 }).unwrap();
-    assert_eq!(rows(d, one), vec![row(1, 0, 0, "Folder A", &[]), row(2, 1, 1, "Inside A", &[1, 2]), row(3, 0, 1, "Top List", &[3, 4, 1])]);
+    assert_eq!(
+        rows(d, one),
+        vec![row(1, 0, 0, "Folder A", &[]), row(2, 1, 1, "Inside A", &[1, 2]), row(3, 0, 1, "Top List", &[3, 4, 1])]
+    );
 }
 
 /// An edit that starts while another write holds the stick (an export, or
@@ -388,7 +534,12 @@ fn an_edit_waits_for_a_write_in_progress_and_plans_against_its_result() {
         stick(src.path(), elsewhere.path());
         // What the other write is about to publish: the same stick with a
         // playlist more, made on a copy.
-        let newer = device_library::apply(elsewhere.path(), format, &Edit::Create { parent: 0, name: "Newer".into(), folder: false }).unwrap();
+        let newer = device_library::apply(
+            elsewhere.path(),
+            format,
+            &Edit::Create { parent: 0, name: "Newer".into(), folder: false },
+        )
+        .unwrap();
         let newer_bytes = db(elsewhere.path(), format);
         let before = device_library::read(dest.path(), format).unwrap();
         assert!(before.nodes.iter().all(|n| n.name != "Newer"));
@@ -397,7 +548,8 @@ fn an_edit_waits_for_a_write_in_progress_and_plans_against_its_result() {
         let (done, finished) = std::sync::mpsc::channel();
         let root = dest.path().to_path_buf();
         let editing = std::thread::spawn(move || {
-            let result = device_library::apply(&root, format, &Edit::Create { parent: 0, name: "Mine".into(), folder: false });
+            let result =
+                device_library::apply(&root, format, &Edit::Create { parent: 0, name: "Mine".into(), folder: false });
             done.send(result).unwrap();
         });
         assert!(
@@ -418,6 +570,10 @@ fn an_edit_waits_for_a_write_in_progress_and_plans_against_its_result() {
         // Both new playlists, the later one on top; the rest move down.
         let top: Vec<&str> = after.nodes.iter().filter(|n| n.parent == 0).map(|n| n.name.as_str()).collect();
         assert_eq!(top, ["Mine", "Newer", "Sets", "Warm Up"], "{format:?}");
-        assert_eq!(after.nodes.iter().filter(|n| n.parent == 0).take(2).map(|n| n.sequence).collect::<Vec<_>>(), [0, 1], "{format:?}");
+        assert_eq!(
+            after.nodes.iter().filter(|n| n.parent == 0).take(2).map(|n| n.sequence).collect::<Vec<_>>(),
+            [0, 1],
+            "{format:?}"
+        );
     }
 }
