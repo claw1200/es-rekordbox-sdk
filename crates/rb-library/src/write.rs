@@ -169,8 +169,11 @@ const NAMED: [(&str, &str); 7] = [
     ("LabelID", "djmdLabel"),
 ];
 
+/// `Kind, InMsec, OutMsec, Color, ColorTableIndex, Comment, ActiveLoop, BeatLoopSize`, as a converted copy takes them.
+type CopiedCue = (i64, i64, Option<i64>, Option<i64>, Option<i64>, Option<String>, Option<i64>, Option<i64>);
+
 pub struct Tx<'a> {
-    tx: Transaction<'a>,
+    db: Transaction<'a>,
     usn: i64,
     touched: bool,
     xml: Vec<XmlOp>,
@@ -190,16 +193,16 @@ pub(crate) fn run<T>(conn: &mut Connection, xml_path: &Path, edit: impl FnOnce(&
         [],
         |row| row.get(0),
     )?;
-    let mut scope = Tx { tx, usn: counter + 1, touched: false, xml: Vec::new() };
+    let mut scope = Tx { db: tx, usn: counter + 1, touched: false, xml: Vec::new() };
     let out = edit(&mut scope)?;
     if scope.touched {
-        scope.tx.execute(
+        scope.db.execute(
             &format!("UPDATE agentRegistry SET int_1 = ?1, updated_at = {NOW} WHERE registry_id = 'localUpdateCount'"),
             [scope.usn],
         )?;
     }
     let xml_ops = std::mem::take(&mut scope.xml);
-    scope.tx.commit()?;
+    scope.db.commit()?;
     if !xml_ops.is_empty() && xml_path.is_file() {
         let now = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis());
         let text = std::fs::read_to_string(xml_path)?;
@@ -237,7 +240,7 @@ impl Tx<'_> {
         if table == "djmdPlaylist" {
             self.xml.push(XmlOp::Touch(id.to_owned()));
         }
-        self.tx.execute(
+        self.db.execute(
             &format!("UPDATE {table} SET rb_local_usn = ?1, updated_at = {NOW} WHERE ID = ?2"),
             params![self.usn, id],
         )?;
@@ -245,7 +248,7 @@ impl Tx<'_> {
     }
 
     fn content_state(&self, id: &str) -> Result<Option<bool>> {
-        let row = self.tx.query_row("SELECT rb_local_deleted FROM djmdContent WHERE ID = ?1", [id], |row| {
+        let row = self.db.query_row("SELECT rb_local_deleted FROM djmdContent WHERE ID = ?1", [id], |row| {
             row.get::<_, Option<i64>>(0)
         });
         match row {
@@ -264,12 +267,12 @@ impl Tx<'_> {
             }
             if *table == "djmdSongPlaylist" {
                 let mut stmt =
-                    self.tx.prepare("SELECT DISTINCT PlaylistID FROM djmdSongPlaylist WHERE ContentID = ?1")?;
+                    self.db.prepare("SELECT DISTINCT PlaylistID FROM djmdSongPlaylist WHERE ContentID = ?1")?;
                 for row in stmt.query_map([content_id], |row| row.get::<_, String>(0))? {
                     playlists.insert(row?);
                 }
             }
-            self.tx.execute(&format!("DELETE FROM {table} WHERE ContentID = ?1"), [content_id])?;
+            self.db.execute(&format!("DELETE FROM {table} WHERE ContentID = ?1"), [content_id])?;
             self.touched = true;
         }
         Ok(playlists)
@@ -277,7 +280,7 @@ impl Tx<'_> {
 
     fn renumber(&mut self, playlist_id: &str) -> Result<()> {
         let rows: Vec<(String, Option<i64>)> = {
-            let mut stmt = self.tx.prepare(
+            let mut stmt = self.db.prepare(
                 "SELECT ID, TrackNo FROM djmdSongPlaylist WHERE PlaylistID = ?1 AND rb_local_deleted = 0 \
                  ORDER BY TrackNo, ID",
             )?;
@@ -287,7 +290,7 @@ impl Tx<'_> {
         for (index, (id, number)) in rows.iter().enumerate() {
             let wanted = i64::try_from(index + 1).unwrap_or(i64::MAX);
             if *number != Some(wanted) {
-                self.tx.execute("UPDATE djmdSongPlaylist SET TrackNo = ?1 WHERE ID = ?2", params![wanted, id])?;
+                self.db.execute("UPDATE djmdSongPlaylist SET TrackNo = ?1 WHERE ID = ?2", params![wanted, id])?;
                 self.stamp("djmdSongPlaylist", id)?;
             }
         }
@@ -304,9 +307,9 @@ impl Tx<'_> {
                 continue;
             }
             let analysis_path: Option<String> =
-                self.tx.query_row("SELECT AnalysisDataPath FROM djmdContent WHERE ID = ?1", [id], |row| row.get(0))?;
+                self.db.query_row("SELECT AnalysisDataPath FROM djmdContent WHERE ID = ?1", [id], |row| row.get(0))?;
             playlists.extend(self.clear_links(id)?);
-            self.tx.execute(
+            self.db.execute(
                 "UPDATE djmdContent SET rb_local_deleted = 1, AnalysisDataPath = NULL, Analysed = 0, FileType = NULL, \
                  BitRate = NULL, SampleRate = NULL, BitDepth = NULL WHERE ID = ?1",
                 [id],
@@ -329,7 +332,7 @@ impl Tx<'_> {
             Some(true) => {}
         }
         let playlists = self.clear_links(id)?;
-        self.tx.execute("UPDATE djmdContent SET rb_local_deleted = 0 WHERE ID = ?1", [id])?;
+        self.db.execute("UPDATE djmdContent SET rb_local_deleted = 0 WHERE ID = ?1", [id])?;
         self.stamp("djmdContent", id)?;
         for playlist in &playlists {
             self.renumber(playlist)?;
@@ -339,7 +342,7 @@ impl Tx<'_> {
     }
 
     fn require_normal_playlist(&self, playlist_id: &str) -> Result<()> {
-        let attribute = self.tx.query_row(
+        let attribute = self.db.query_row(
             "SELECT Attribute FROM djmdPlaylist WHERE ID = ?1 AND rb_local_deleted = 0",
             [playlist_id],
             |row| row.get::<_, Option<i64>>(0),
@@ -355,7 +358,7 @@ impl Tx<'_> {
     /// Append tracks a playlist does not already hold. Returns how many were added.
     pub fn add_to_playlist(&mut self, playlist_id: &str, content_ids: &[String]) -> Result<usize> {
         self.require_normal_playlist(playlist_id)?;
-        let mut next: i64 = self.tx.query_row(
+        let mut next: i64 = self.db.query_row(
             "SELECT COALESCE(MAX(TrackNo), 0) FROM djmdSongPlaylist WHERE PlaylistID = ?1 AND rb_local_deleted = 0",
             [playlist_id],
             |row| row.get(0),
@@ -365,7 +368,7 @@ impl Tx<'_> {
             if self.content_state(id)? != Some(false) {
                 return Err(Error::NotFound(format!("live track {id}")));
             }
-            let present: i64 = self.tx.query_row(
+            let present: i64 = self.db.query_row(
                 "SELECT count(*) FROM djmdSongPlaylist WHERE PlaylistID = ?1 AND ContentID = ?2 AND rb_local_deleted = 0",
                 params![playlist_id, id],
                 |row| row.get(0),
@@ -374,7 +377,7 @@ impl Tx<'_> {
                 continue;
             }
             next += 1;
-            self.tx.execute(
+            self.db.execute(
                 &format!(
                     "INSERT INTO djmdSongPlaylist (ID, PlaylistID, ContentID, TrackNo, UUID, rb_data_status, \
                      rb_local_data_status, rb_local_deleted, rb_local_synced, usn, rb_local_usn, created_at, updated_at) \
@@ -395,7 +398,7 @@ impl Tx<'_> {
         self.require_normal_playlist(playlist_id)?;
         let mut removed = 0;
         for id in content_ids {
-            removed += self.tx.execute(
+            removed += self.db.execute(
                 "DELETE FROM djmdSongPlaylist WHERE PlaylistID = ?1 AND ContentID = ?2",
                 params![playlist_id, id],
             )?;
@@ -412,7 +415,7 @@ impl Tx<'_> {
     pub fn move_in_playlist(&mut self, playlist_id: &str, content_ids: &[String], index: usize) -> Result<()> {
         self.require_normal_playlist(playlist_id)?;
         let songs: Vec<(String, String)> = {
-            let mut stmt = self.tx.prepare(
+            let mut stmt = self.db.prepare(
                 "SELECT ID, ContentID FROM djmdSongPlaylist WHERE PlaylistID = ?1 AND rb_local_deleted = 0 \
                  ORDER BY TrackNo, ID",
             )?;
@@ -431,7 +434,7 @@ impl Tx<'_> {
             let wanted = i64::try_from(number + 1).unwrap_or(i64::MAX);
             let was = songs.iter().position(|(s, _)| s == song_id).map_or(0, |p| p + 1);
             if was != number + 1 {
-                self.tx.execute("UPDATE djmdSongPlaylist SET TrackNo = ?1 WHERE ID = ?2", params![wanted, song_id])?;
+                self.db.execute("UPDATE djmdSongPlaylist SET TrackNo = ?1 WHERE ID = ?2", params![wanted, song_id])?;
                 self.stamp("djmdSongPlaylist", song_id)?;
             }
         }
@@ -448,7 +451,7 @@ impl Tx<'_> {
     ) -> Result<String> {
         let parent_id = parent.filter(|p| !p.is_empty()).unwrap_or("root");
         if parent_id != "root" {
-            let attribute = self.tx.query_row(
+            let attribute = self.db.query_row(
                 "SELECT Attribute FROM djmdPlaylist WHERE ID = ?1 AND rb_local_deleted = 0",
                 [parent_id],
                 |row| row.get::<_, Option<i64>>(0),
@@ -457,14 +460,14 @@ impl Tx<'_> {
                 return Err(Error::Refused("the parent does not exist or is not a folder".into()));
             }
         }
-        let siblings: i64 = self.tx.query_row(
+        let siblings: i64 = self.db.query_row(
             "SELECT count(*) FROM djmdPlaylist WHERE ParentID = ?1 AND rb_local_deleted = 0",
             [parent_id],
             |row| row.get(0),
         )?;
-        let id = unused_id(&self.tx, "djmdPlaylist")?;
+        let id = unused_id(&self.db, "djmdPlaylist")?;
         let attribute = i64::from(folder);
-        self.tx.execute(
+        self.db.execute(
             &format!(
                 "INSERT INTO djmdPlaylist (ID, Seq, Name, Attribute, ParentID, UUID, rb_data_status, rb_local_data_status, \
                  rb_local_deleted, rb_local_synced, usn, rb_local_usn, created_at, updated_at) \
@@ -489,13 +492,13 @@ impl Tx<'_> {
                 return Err(Error::NotFound(format!("live track {id}")));
             }
         }
-        let siblings: i64 = self.tx.query_row(
+        let siblings: i64 = self.db.query_row(
             "SELECT count(*) FROM djmdHistory WHERE ParentID = 'root' AND rb_local_deleted = 0",
             [],
             |row| row.get(0),
         )?;
-        let id = unused_id(&self.tx, "djmdHistory")?;
-        self.tx.execute(
+        let id = unused_id(&self.db, "djmdHistory")?;
+        self.db.execute(
             &format!(
                 "INSERT INTO djmdHistory (ID, Seq, Name, Attribute, ParentID, DateCreated, UUID, rb_data_status, \
                  rb_local_data_status, rb_local_deleted, rb_local_synced, usn, rb_local_usn, created_at, updated_at) \
@@ -505,7 +508,7 @@ impl Tx<'_> {
             params![id, siblings + 1, name, Uuid::new_v4().to_string(), self.usn],
         )?;
         for (index, content) in content_ids.iter().enumerate() {
-            self.tx.execute(
+            self.db.execute(
                 &format!(
                     "INSERT INTO djmdSongHistory (ID, HistoryID, ContentID, TrackNo, UUID, rb_data_status, \
                      rb_local_data_status, rb_local_deleted, rb_local_synced, usn, rb_local_usn, created_at, updated_at) \
@@ -532,7 +535,7 @@ impl Tx<'_> {
             return Err(Error::NotFound(format!("playlist {playlist_id}")));
         }
 
-        let old_parent = match self.tx.query_row(
+        let old_parent = match self.db.query_row(
             "SELECT COALESCE(ParentID, 'root') FROM djmdPlaylist WHERE ID = ?1 AND rb_local_deleted = 0",
             [playlist_id],
             |row| row.get::<_, String>(0),
@@ -545,7 +548,7 @@ impl Tx<'_> {
         };
         let parent = if parent.is_empty() { "root" } else { parent };
         if parent != "root" {
-            let folder = self.tx.query_row(
+            let folder = self.db.query_row(
                 "SELECT Attribute FROM djmdPlaylist WHERE ID = ?1 AND rb_local_deleted = 0",
                 [parent],
                 |row| row.get::<_, Option<i64>>(0),
@@ -553,7 +556,7 @@ impl Tx<'_> {
             if !matches!(folder, Ok(Some(1))) {
                 return Err(Error::Refused("the destination does not exist or is not a folder".into()));
             }
-            let contains_source: bool = self.tx.query_row(
+            let contains_source: bool = self.db.query_row(
                 "WITH RECURSIVE ancestors(id) AS (
                     SELECT ?1
                     UNION
@@ -569,7 +572,7 @@ impl Tx<'_> {
             }
         }
 
-        let mut source_statement = self.tx.prepare(
+        let mut source_statement = self.db.prepare(
             "SELECT ID FROM djmdPlaylist
              WHERE COALESCE(NULLIF(ParentID, ''), 'root') = ?1 AND ID <> ?2 AND rb_local_deleted = 0
              ORDER BY Seq, ID",
@@ -582,7 +585,7 @@ impl Tx<'_> {
         let mut destination_order: Vec<String> = if old_parent == parent {
             source_order.iter().filter(|id| id.as_str() != playlist_id).cloned().collect()
         } else {
-            let mut statement = self.tx.prepare(
+            let mut statement = self.db.prepare(
                 "SELECT ID FROM djmdPlaylist
                  WHERE COALESCE(NULLIF(ParentID, ''), 'root') = ?1 AND ID <> ?2 AND rb_local_deleted = 0
                  ORDER BY Seq, ID",
@@ -600,9 +603,9 @@ impl Tx<'_> {
             for (position, id) in source_order.iter().filter(|id| id.as_str() != playlist_id).enumerate() {
                 let wanted = i64::try_from(position + 1).unwrap_or(i64::MAX);
                 let current: i64 =
-                    self.tx.query_row("SELECT Seq FROM djmdPlaylist WHERE ID = ?1", [id], |row| row.get(0))?;
+                    self.db.query_row("SELECT Seq FROM djmdPlaylist WHERE ID = ?1", [id], |row| row.get(0))?;
                 if current != wanted {
-                    self.tx.execute("UPDATE djmdPlaylist SET Seq = ?1 WHERE ID = ?2", params![wanted, id])?;
+                    self.db.execute("UPDATE djmdPlaylist SET Seq = ?1 WHERE ID = ?2", params![wanted, id])?;
                     self.stamp("djmdPlaylist", id)?;
                 }
             }
@@ -610,13 +613,13 @@ impl Tx<'_> {
 
         for (position, id) in destination_order.iter().enumerate() {
             let wanted = i64::try_from(position + 1).unwrap_or(i64::MAX);
-            let current: (String, i64) = self.tx.query_row(
+            let current: (String, i64) = self.db.query_row(
                 "SELECT COALESCE(ParentID, 'root'), Seq FROM djmdPlaylist WHERE ID = ?1",
                 [id],
                 |row| Ok((row.get(0)?, row.get(1)?)),
             )?;
             if current.0 != parent || current.1 != wanted {
-                self.tx.execute(
+                self.db.execute(
                     "UPDATE djmdPlaylist SET ParentID = ?1, Seq = ?2 WHERE ID = ?3",
                     params![parent, wanted, id],
                 )?;
@@ -633,7 +636,7 @@ impl Tx<'_> {
         if playlist_id == HIDDEN_PLAYLIST {
             return Err(Error::NotFound(format!("playlist {playlist_id}")));
         }
-        let current = self.tx.query_row(
+        let current = self.db.query_row(
             "SELECT Name FROM djmdPlaylist WHERE ID = ?1 AND rb_local_deleted = 0",
             [playlist_id],
             |row| row.get::<_, Option<String>>(0),
@@ -646,7 +649,7 @@ impl Tx<'_> {
             Ok(current) if current.as_deref() == Some(name) => return Ok(()),
             Ok(_) => {}
         }
-        self.tx.execute("UPDATE djmdPlaylist SET Name = ?1 WHERE ID = ?2", params![name, playlist_id])?;
+        self.db.execute("UPDATE djmdPlaylist SET Name = ?1 WHERE ID = ?2", params![name, playlist_id])?;
         self.stamp("djmdPlaylist", playlist_id)
     }
 
@@ -655,7 +658,7 @@ impl Tx<'_> {
         if playlist_id == HIDDEN_PLAYLIST {
             return Err(Error::NotFound(format!("playlist {playlist_id}")));
         }
-        let (seq, parent): (Option<i64>, Option<String>) = match self.tx.query_row(
+        let (seq, parent): (Option<i64>, Option<String>) = match self.db.query_row(
             "SELECT Seq, ParentID FROM djmdPlaylist WHERE ID = ?1 AND rb_local_deleted = 0",
             [playlist_id],
             |row| Ok((row.get(0)?, row.get(1)?)),
@@ -669,28 +672,28 @@ impl Tx<'_> {
         let mut doomed = vec![playlist_id.to_owned()];
         let mut at = 0;
         while at < doomed.len() {
-            let mut stmt = self.tx.prepare("SELECT ID FROM djmdPlaylist WHERE ParentID = ?1")?;
+            let mut stmt = self.db.prepare("SELECT ID FROM djmdPlaylist WHERE ParentID = ?1")?;
             let children: Vec<String> =
                 stmt.query_map([&doomed[at]], |row| row.get(0))?.collect::<rusqlite::Result<_>>()?;
             doomed.extend(children);
             at += 1;
         }
         for id in &doomed {
-            self.tx.execute("DELETE FROM djmdSongPlaylist WHERE PlaylistID = ?1", [id])?;
-            self.tx.execute("DELETE FROM djmdPlaylist WHERE ID = ?1", [id])?;
+            self.db.execute("DELETE FROM djmdSongPlaylist WHERE PlaylistID = ?1", [id])?;
+            self.db.execute("DELETE FROM djmdPlaylist WHERE ID = ?1", [id])?;
             self.xml.push(XmlOp::Remove(id.clone()));
         }
         self.touched = true;
         if let (Some(seq), Some(parent)) = (seq, parent) {
             let later: Vec<(String, i64)> = {
-                let mut stmt = self.tx.prepare(
+                let mut stmt = self.db.prepare(
                     "SELECT ID, Seq FROM djmdPlaylist WHERE ParentID = ?1 AND Seq > ?2 AND rb_local_deleted = 0 ORDER BY Seq",
                 )?;
                 let rows = stmt.query_map(params![parent, seq], |row| Ok((row.get(0)?, row.get(1)?)))?;
                 rows.collect::<rusqlite::Result<_>>()?
             };
             for (id, was) in later {
-                self.tx.execute("UPDATE djmdPlaylist SET Seq = ?1 WHERE ID = ?2", params![was - 1, id])?;
+                self.db.execute("UPDATE djmdPlaylist SET Seq = ?1 WHERE ID = ?2", params![was - 1, id])?;
                 self.stamp("djmdPlaylist", &id)?;
             }
         }
@@ -703,7 +706,7 @@ impl Tx<'_> {
         if name.is_empty() {
             return Ok(None);
         }
-        let found = self.tx.query_row(
+        let found = self.db.query_row(
             &format!("SELECT ID FROM {table} WHERE Name = ?1 ORDER BY rb_local_deleted LIMIT 1"),
             [name],
             |row| row.get::<_, String>(0),
@@ -711,8 +714,8 @@ impl Tx<'_> {
         match found {
             Ok(id) => Ok(Some(id)),
             Err(rusqlite::Error::QueryReturnedNoRows) => {
-                let id = unused_id(&self.tx, table)?;
-                self.tx.execute(
+                let id = unused_id(&self.db, table)?;
+                self.db.execute(
                     &format!(
                         "INSERT INTO {table} (ID, Name, UUID, rb_data_status, rb_local_data_status, rb_local_deleted, \
                          rb_local_synced, usn, rb_local_usn, created_at, updated_at) \
@@ -730,11 +733,11 @@ impl Tx<'_> {
     /// Set one column of a track, reporting whether the value changed.
     fn set_content(&mut self, id: &str, column: &str, value: rusqlite::types::Value) -> Result<bool> {
         let current: rusqlite::types::Value =
-            self.tx.query_row(&format!("SELECT {column} FROM djmdContent WHERE ID = ?1"), [id], |row| row.get(0))?;
+            self.db.query_row(&format!("SELECT {column} FROM djmdContent WHERE ID = ?1"), [id], |row| row.get(0))?;
         if current == value {
             return Ok(false);
         }
-        self.tx.execute(&format!("UPDATE djmdContent SET {column} = ?1 WHERE ID = ?2"), params![value, id])?;
+        self.db.execute(&format!("UPDATE djmdContent SET {column} = ?1 WHERE ID = ?2"), (value, id))?;
         Ok(true)
     }
 
@@ -795,10 +798,10 @@ impl Tx<'_> {
             return Err(Error::NotFound(format!("live track {id}")));
         }
         let old: Option<String> =
-            self.tx.query_row("SELECT FolderPath FROM djmdContent WHERE ID = ?1", [id], |row| row.get(0))?;
+            self.db.query_row("SELECT FolderPath FROM djmdContent WHERE ID = ?1", [id], |row| row.get(0))?;
         let mut changed = self.set_content(id, "FolderPath", Value::Text(stored.to_owned()))?;
         let org: Option<String> =
-            self.tx.query_row("SELECT OrgFolderPath FROM djmdContent WHERE ID = ?1", [id], |row| row.get(0))?;
+            self.db.query_row("SELECT OrgFolderPath FROM djmdContent WHERE ID = ?1", [id], |row| row.get(0))?;
         if org == old {
             changed |= self.set_content(id, "OrgFolderPath", Value::Text(stored.to_owned()))?;
         }
@@ -821,7 +824,7 @@ impl Tx<'_> {
     /// Ids and removed flags of every row with this stored path.
     pub fn tracks_at(&self, path: &str) -> Result<Vec<(String, bool)>> {
         let mut stmt =
-            self.tx.prepare("SELECT ID, rb_local_deleted FROM djmdContent WHERE FolderPath = ?1 ORDER BY ID")?;
+            self.db.prepare("SELECT ID, rb_local_deleted FROM djmdContent WHERE FolderPath = ?1 ORDER BY ID")?;
         let rows = stmt
             .query_map([path], |row| Ok((row.get::<_, String>(0)?, row.get::<_, Option<i64>>(1)?.unwrap_or(0) != 0)))?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
@@ -837,20 +840,20 @@ impl Tx<'_> {
 
     /// Add a track for an audio file. Returns its id.
     pub fn create_track(&mut self, new: &NewTrack) -> Result<String> {
-        let id = unused_id(&self.tx, "djmdContent")?;
-        let file_id = unused_value(&self.tx, "djmdContent", "rb_file_id")?;
+        let id = unused_id(&self.db, "djmdContent")?;
+        let file_id = unused_value(&self.db, "djmdContent", "rb_file_id")?;
         let (device, master) =
-            Self::first_or_none(self.tx.query_row("SELECT ID, MasterDBID FROM djmdDevice LIMIT 1", [], |row| {
+            Self::first_or_none(self.db.query_row("SELECT ID, MasterDBID FROM djmdDevice LIMIT 1", [], |row| {
                 Ok((row.get::<_, Option<String>>(0)?, row.get::<_, Option<String>>(1)?))
             }))?
             .unwrap_or((None, None));
-        let link = Self::first_or_none(self.tx.query_row(
+        let link = Self::first_or_none(self.db.query_row(
             "SELECT rb_local_usn FROM djmdMenuItems WHERE Name = 'TRACK' LIMIT 1",
             [],
             |row| row.get::<_, Option<i64>>(0),
         ))?
         .flatten();
-        self.tx.execute(
+        self.db.execute(
             &format!(
                 "INSERT INTO djmdContent (ID, UUID, ContentLink, DateCreated, DeviceID, FileNameL, FileSize, FileType, \
                  FolderPath, HotCueAutoLoad, MasterDBID, MasterSongID, StockDate, rb_file_id, ImagePath, \
@@ -900,12 +903,12 @@ impl Tx<'_> {
                 self.set_content(id, column, Value::Integer(value))?;
             }
         }
-        self.tx.execute(&format!("UPDATE djmdContent SET StockDate = {TODAY} WHERE ID = ?1"), [id])?;
+        self.db.execute(&format!("UPDATE djmdContent SET StockDate = {TODAY} WHERE ID = ?1"), [id])?;
         self.stamp("djmdContent", id)
     }
 
     fn cue_context(&self, content_id: &str) -> Result<(Option<String>, i64)> {
-        match self.tx.query_row(
+        match self.db.query_row(
             "SELECT UUID, COALESCE(Length, 0) FROM djmdContent WHERE ID = ?1",
             [content_id],
             |row| Ok((row.get::<_, Option<String>>(0)?, row.get::<_, i64>(1)?)),
@@ -917,8 +920,8 @@ impl Tx<'_> {
     }
 
     fn insert_cue(&mut self, content_id: &str, uuid: Option<&str>, kind: i64, msec: i64) -> Result<String> {
-        let id = unused_id(&self.tx, "djmdCue")?;
-        self.tx.execute(
+        let id = unused_id(&self.db, "djmdCue")?;
+        self.db.execute(
             &format!(
                 "INSERT INTO djmdCue (ID, ContentID, ContentUUID, Kind, InMsec, InFrame, InMpegFrame, InMpegAbs, OutMsec, \
                  OutFrame, OutMpegFrame, OutMpegAbs, Color, UUID, rb_data_status, rb_local_data_status, rb_local_deleted, \
@@ -947,7 +950,7 @@ impl Tx<'_> {
             self.set_content(content_id, "ColorID", Value::Text(data.color.to_string()))?;
         }
         if !data.key.is_empty() {
-            let key = Self::first_or_none(self.tx.query_row(
+            let key = Self::first_or_none(self.db.query_row(
                 "SELECT ID FROM djmdKey WHERE ScaleName = ?1 AND rb_local_deleted = 0 LIMIT 1",
                 [&data.key],
                 |row| row.get::<_, String>(0),
@@ -962,7 +965,7 @@ impl Tx<'_> {
             if let Some(end) = cue.end_ms.filter(|e| *e >= 0) {
                 self.set_cue_out(&id, clamp_msec(end, length))?;
             }
-            self.tx.execute(
+            self.db.execute(
                 "UPDATE djmdCue SET ColorTableIndex = ?1, Comment = ?2, ActiveLoop = ?3 WHERE ID = ?4",
                 params![cue.color_index.filter(|c| *c > 0), cue.comment, i64::from(cue.active_loop), id],
             )?;
@@ -971,7 +974,7 @@ impl Tx<'_> {
     }
 
     fn set_cue_out(&mut self, cue_id: &str, end: i64) -> Result<()> {
-        self.tx.execute(
+        self.db.execute(
             "UPDATE djmdCue SET OutMsec = ?1, OutFrame = ?2 WHERE ID = ?3",
             params![end, end * CUE_FRAMES_PER_SECOND / 1000, cue_id],
         )?;
@@ -992,7 +995,7 @@ impl Tx<'_> {
         }
         let (uuid, length) = self.cue_context(content_id)?;
         let (msec, end) = Self::cue_range(msec, end_msec, length);
-        self.tx.execute(
+        self.db.execute(
             "DELETE FROM djmdCue WHERE ContentID = ?1 AND Kind = ?2 AND rb_local_deleted = 0",
             params![content_id, kind],
         )?;
@@ -1007,7 +1010,7 @@ impl Tx<'_> {
     pub fn add_memory_cue(&mut self, content_id: &str, msec: i64, end_msec: Option<i64>) -> Result<()> {
         let (uuid, length) = self.cue_context(content_id)?;
         let (msec, end) = Self::cue_range(msec, end_msec, length);
-        let present: i64 = self.tx.query_row(
+        let present: i64 = self.db.query_row(
             "SELECT count(*) FROM djmdCue WHERE ContentID = ?1 AND Kind = 0 AND rb_local_deleted = 0 \
              AND InMsec = ?2 AND (CASE WHEN OutMsec IS NULL OR OutMsec < 0 THEN -1 ELSE OutMsec END) = ?3",
             params![content_id, msec, end.unwrap_or(-1)],
@@ -1028,7 +1031,7 @@ impl Tx<'_> {
     pub fn replace_auto_cues(&mut self, content_id: &str, hot: bool, cues: &[AutoCue]) -> Result<()> {
         let (uuid, length) = self.cue_context(content_id)?;
         let sort = if hot { "Kind <> ?3" } else { "Kind = ?3" };
-        self.tx.execute(
+        self.db.execute(
             &format!("DELETE FROM djmdCue WHERE ContentID = ?1 AND Comment = ?2 AND {sort} AND rb_local_deleted = 0"),
             params![content_id, AUTO_CUE_COMMENT, MEMORY_KIND],
         )?;
@@ -1037,7 +1040,7 @@ impl Tx<'_> {
                 return Err(Error::Refused(format!("not a hot cue slot: {}", cue.kind)));
             }
             let msec = clamp_msec(cue.msec, length);
-            let present: i64 = self.tx.query_row(
+            let present: i64 = self.db.query_row(
                 "SELECT count(*) FROM djmdCue WHERE ContentID = ?1 AND Kind = ?2 AND rb_local_deleted = 0 \
                  AND (?2 <> 0 OR InMsec = ?3)",
                 params![content_id, cue.kind, msec],
@@ -1045,7 +1048,7 @@ impl Tx<'_> {
             )?;
             if present == 0 {
                 let id = self.insert_cue(content_id, uuid.as_deref(), cue.kind, msec)?;
-                self.tx.execute("UPDATE djmdCue SET Comment = ?1 WHERE ID = ?2", params![AUTO_CUE_COMMENT, id])?;
+                self.db.execute("UPDATE djmdCue SET Comment = ?1 WHERE ID = ?2", params![AUTO_CUE_COMMENT, id])?;
             }
         }
         Ok(())
@@ -1057,7 +1060,7 @@ impl Tx<'_> {
             CueSort::Hot => HOT_SLOTS.map(|slot| slot.to_string()).join(", "),
         };
         let removed = self
-            .tx
+            .db
             .execute(&format!("DELETE FROM djmdCue WHERE ContentID = ?1 AND Kind IN ({kinds})"), [content_id])?;
         if removed > 0 {
             self.touched = true;
@@ -1067,7 +1070,7 @@ impl Tx<'_> {
 
     pub fn delete_cue(&mut self, content_id: &str, cue_id: &str) -> Result<()> {
         let removed =
-            self.tx.execute("DELETE FROM djmdCue WHERE ID = ?1 AND ContentID = ?2", params![cue_id, content_id])?;
+            self.db.execute("DELETE FROM djmdCue WHERE ID = ?1 AND ContentID = ?2", params![cue_id, content_id])?;
         if removed > 0 {
             self.touched = true;
         }
@@ -1079,7 +1082,7 @@ impl Tx<'_> {
         if let Some(c) = color_index.filter(|c| !(1..=CUE_PALETTE_SIZE).contains(c)) {
             return Err(Error::Refused(format!("not a hot cue colour: {c}")));
         }
-        let found = self.tx.query_row(
+        let found = self.db.query_row(
             "SELECT Kind, ColorTableIndex FROM djmdCue WHERE ID = ?1 AND ContentID = ?2",
             params![cue_id, content_id],
             |row| Ok((row.get::<_, Option<i64>>(0)?.unwrap_or(0), row.get::<_, Option<i64>>(1)?)),
@@ -1092,12 +1095,12 @@ impl Tx<'_> {
             Ok(_) => {}
             Err(e) => return Err(e.into()),
         }
-        self.tx.execute("UPDATE djmdCue SET ColorTableIndex = ?1 WHERE ID = ?2", params![color_index, cue_id])?;
+        self.db.execute("UPDATE djmdCue SET ColorTableIndex = ?1 WHERE ID = ?2", params![color_index, cue_id])?;
         self.stamp("djmdCue", cue_id)
     }
 
     fn require_tag(&self, tag_id: &str) -> Result<()> {
-        match self.tx.query_row(
+        match self.db.query_row(
             "SELECT Attribute FROM djmdMyTag WHERE ID = ?1 AND rb_local_deleted = 0",
             [tag_id],
             |row| row.get::<_, Option<i64>>(0),
@@ -1113,7 +1116,7 @@ impl Tx<'_> {
     pub fn add_tag(&mut self, tag_id: &str, content_ids: &[String]) -> Result<usize> {
         self.require_tag(tag_id)?;
         let tagged: BTreeSet<String> = {
-            let mut stmt = self.tx.prepare("SELECT ContentID FROM djmdSongMyTag WHERE MyTagID = ?1")?;
+            let mut stmt = self.db.prepare("SELECT ContentID FROM djmdSongMyTag WHERE MyTagID = ?1")?;
             let rows = stmt.query_map([tag_id], |row| row.get(0))?;
             rows.collect::<rusqlite::Result<_>>()?
         };
@@ -1128,7 +1131,7 @@ impl Tx<'_> {
                 return Err(Error::NotFound(format!("live track {id}")));
             }
             next += 1;
-            self.tx.execute(
+            self.db.execute(
                 &format!(
                     "INSERT INTO djmdSongMyTag (ID, MyTagID, ContentID, TrackNo, UUID, rb_data_status, rb_local_data_status, \
                      rb_local_deleted, rb_local_synced, usn, rb_local_usn, created_at, updated_at) \
@@ -1147,7 +1150,7 @@ impl Tx<'_> {
         let mut removed = 0;
         for id in content_ids {
             removed += self
-                .tx
+                .db
                 .execute("DELETE FROM djmdSongMyTag WHERE MyTagID = ?1 AND ContentID = ?2", params![tag_id, id])?;
         }
         if removed > 0 {
@@ -1209,7 +1212,7 @@ fn is_camelot(name: &str) -> bool {
 impl Tx<'_> {
     /// The key row for a key, in whichever notation the library already uses, added when missing.
     fn key_id(&mut self, tonic: i64, minor: bool) -> Result<String> {
-        let mut stmt = self.tx.prepare("SELECT ID, ScaleName FROM djmdKey ORDER BY rowid")?;
+        let mut stmt = self.db.prepare("SELECT ID, ScaleName FROM djmdKey ORDER BY rowid")?;
         let rows: Vec<(String, String)> = stmt
             .query_map([], |row| Ok((row.get::<_, String>(0)?, row.get::<_, Option<String>>(1)?.unwrap_or_default())))?
             .collect::<rusqlite::Result<_>>()?;
@@ -1220,8 +1223,8 @@ impl Tx<'_> {
         }
         let camelot = rows.iter().filter(|(_, scale)| is_camelot(scale)).count();
         let name = if camelot * 2 >= rows.len() { &names[0] } else { &names[1] };
-        let id = unused_id(&self.tx, "djmdKey")?;
-        self.tx.execute(
+        let id = unused_id(&self.db, "djmdKey")?;
+        self.db.execute(
             &format!(
                 "INSERT INTO djmdKey (ID, ScaleName, Seq, UUID, rb_data_status, rb_local_data_status, rb_local_deleted, \
                  rb_local_synced, usn, rb_local_usn, created_at, updated_at) \
@@ -1241,21 +1244,21 @@ impl Tx<'_> {
             changed |= self.set_content(content_id, "BPM", Value::Integer(bpm))?;
         }
         for item in moves {
-            let live: Option<Option<i64>> = Self::first_or_none(self.tx.query_row(
+            let live: Option<Option<i64>> = Self::first_or_none(self.db.query_row(
                 "SELECT OutMsec FROM djmdCue WHERE ID = ?1 AND ContentID = ?2 AND rb_local_deleted = 0",
                 params![item.id, content_id],
                 |row| row.get::<_, Option<i64>>(0),
             ))?;
             let Some(out) = live else { continue };
             let start = clamp_msec(item.start_ms, length);
-            self.tx.execute(
+            self.db.execute(
                 "UPDATE djmdCue SET InMsec = ?1, InFrame = ?2, InMpegFrame = 0, InMpegAbs = 0 WHERE ID = ?3",
                 params![start, start * CUE_FRAMES_PER_SECOND / 1000, item.id],
             )?;
             if let (Some(end), Some(old)) = (item.end_ms, out) {
                 if old >= 0 {
                     let end = start.max(clamp_msec(end, length));
-                    self.tx.execute(
+                    self.db.execute(
                         "UPDATE djmdCue SET OutMsec = ?1, OutFrame = ?2, OutMpegFrame = 0, OutMpegAbs = 0 WHERE ID = ?3",
                         params![end, end * CUE_FRAMES_PER_SECOND / 1000, item.id],
                     )?;
@@ -1279,7 +1282,7 @@ impl Tx<'_> {
         }
         if let Some((tonic, minor)) = write.key {
             let have: Option<String> =
-                self.tx.query_row("SELECT KeyID FROM djmdContent WHERE ID = ?1", [content_id], |row| row.get(0))?;
+                self.db.query_row("SELECT KeyID FROM djmdContent WHERE ID = ?1", [content_id], |row| row.get(0))?;
             if write.overwrite_key || have.is_none_or(|k| k.is_empty()) {
                 let key = self.key_id(tonic, minor)?;
                 self.set_content(content_id, "KeyID", Value::Text(key))?;
@@ -1288,17 +1291,17 @@ impl Tx<'_> {
         self.set_content(content_id, "AnalysisDataPath", Value::Text(write.relative_path.to_owned()))?;
         self.set_content(content_id, "Analysed", Value::Integer(ANALYSED))?;
         let length: Option<i64> =
-            self.tx.query_row("SELECT Length FROM djmdContent WHERE ID = ?1", [content_id], |row| row.get(0))?;
+            self.db.query_row("SELECT Length FROM djmdContent WHERE ID = ?1", [content_id], |row| row.get(0))?;
         if write.duration_secs != 0 && length.unwrap_or(0) == 0 {
             self.set_content(content_id, "Length", Value::Integer(write.duration_secs))?;
         }
-        let updated: Option<String> = self.tx.query_row(
+        let updated: Option<String> = self.db.query_row(
             "SELECT CAST(AnalysisUpdated AS TEXT) FROM djmdContent WHERE ID = ?1",
             [content_id],
             |row| row.get(0),
         )?;
         let next = updated.and_then(|u| u.parse::<i64>().ok()).map_or(1, |u| u + 1);
-        self.tx.execute("UPDATE djmdContent SET AnalysisUpdated = ?1 WHERE ID = ?2", params![next, content_id])?;
+        self.db.execute("UPDATE djmdContent SET AnalysisUpdated = ?1 WHERE ID = ?2", params![next, content_id])?;
         self.stamp("djmdContent", content_id)
     }
 }
@@ -1354,13 +1357,14 @@ const COPIED_COLUMNS: [&str; 24] = [
 
 impl Tx<'_> {
     fn content_columns(&self) -> Result<Vec<String>> {
-        let mut stmt = self.tx.prepare("SELECT name FROM pragma_table_info('djmdContent')")?;
+        let mut stmt = self.db.prepare("SELECT name FROM pragma_table_info('djmdContent')")?;
         let rows = stmt.query_map([], |row| row.get::<_, String>(0))?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
     /// Point a track at its converted file. With `copy`, a new track is made instead (or a removed one at that
     /// path is brought back) with the original's tags and cues.
+    #[allow(clippy::too_many_lines, reason = "one transaction: repoint or copy the track, then carry its cues over")]
     pub fn convert_track(&mut self, source_id: &str, copy: bool, target: &ConversionTarget) -> Result<Converted> {
         if self.content_state(source_id)? != Some(false) {
             return Err(Error::NotFound(format!("live track {source_id}")));
@@ -1375,7 +1379,7 @@ impl Tx<'_> {
                 return Err(Error::Refused("The converted file is already in the collection".into()));
             }
             let title: Option<String> =
-                self.tx.query_row("SELECT Title FROM djmdContent WHERE ID = ?1", [source_id], |row| row.get(0))?;
+                self.db.query_row("SELECT Title FROM djmdContent WHERE ID = ?1", [source_id], |row| row.get(0))?;
             let id = if let Some((id, _)) = at.first() {
                 self.restore_track(id)?;
                 self.set_content(id, "Title", title.map_or(Value::Null, Value::Text))?;
@@ -1393,7 +1397,7 @@ impl Tx<'_> {
                 })?
             };
             for column in COPIED_COLUMNS.iter().filter(|c| columns.iter().any(|have| have == *c)) {
-                let value: Value = self.tx.query_row(
+                let value: Value = self.db.query_row(
                     &format!("SELECT {column} FROM djmdContent WHERE ID = ?1"),
                     [source_id],
                     |row| row.get(0),
@@ -1402,15 +1406,14 @@ impl Tx<'_> {
                     self.set_content(&id, column, value)?;
                 }
             }
-            self.tx.execute(&format!("UPDATE djmdContent SET StockDate = {TODAY} WHERE ID = ?1"), [&id])?;
+            self.db.execute(&format!("UPDATE djmdContent SET StockDate = {TODAY} WHERE ID = ?1"), [&id])?;
             let new_uuid: Option<String> =
-                self.tx.query_row("SELECT UUID FROM djmdContent WHERE ID = ?1", [&id], |row| row.get(0))?;
-            let mut stmt = self.tx.prepare(
+                self.db.query_row("SELECT UUID FROM djmdContent WHERE ID = ?1", [&id], |row| row.get(0))?;
+            let mut stmt = self.db.prepare(
                 "SELECT Kind, InMsec, OutMsec, Color, ColorTableIndex, Comment, ActiveLoop, BeatLoopSize FROM djmdCue \
                  WHERE ContentID = ?1 AND rb_local_deleted = 0 ORDER BY rowid",
             )?;
-            type Cue = (i64, i64, Option<i64>, Option<i64>, Option<i64>, Option<String>, Option<i64>, Option<i64>);
-            let cues: Vec<Cue> = stmt
+            let cues: Vec<CopiedCue> = stmt
                 .query_map([source_id], |row| {
                     Ok((
                         row.get::<_, Option<i64>>(0)?.unwrap_or(0),
@@ -1427,13 +1430,13 @@ impl Tx<'_> {
             drop(stmt);
             for (kind, start, out, color, color_index, comment, active, beat_loop) in cues {
                 let cue = self.insert_cue(&id, new_uuid.as_deref(), kind, shifted(start))?;
-                self.tx.execute(
+                self.db.execute(
                     "UPDATE djmdCue SET Color = ?1, ColorTableIndex = ?2, Comment = ?3, ActiveLoop = ?4, BeatLoopSize = ?5 WHERE ID = ?6",
                     params![color, color_index, comment, active, beat_loop, cue],
                 )?;
                 if let Some(out) = out.filter(|o| *o >= 0) {
                     let out = shifted(out);
-                    self.tx.execute(
+                    self.db.execute(
                         "UPDATE djmdCue SET OutMsec = ?1, OutFrame = ?2 WHERE ID = ?3",
                         params![out, out * CUE_FRAMES_PER_SECOND / 1000, cue],
                     )?;
@@ -1444,7 +1447,7 @@ impl Tx<'_> {
             self.set_content(source_id, "FolderPath", Value::Text(target.stored.clone()))?;
             if target.offset_ms != 0 {
                 let mut stmt = self
-                    .tx
+                    .db
                     .prepare("SELECT ID, InMsec, OutMsec FROM djmdCue WHERE ContentID = ?1 AND rb_local_deleted = 0")?;
                 let moves: Vec<CueMove> = stmt
                     .query_map([source_id], |row| {
@@ -1482,18 +1485,18 @@ impl Tx<'_> {
         if target.carry_analysis {
             let relative = if copy {
                 let uuid: Option<String> =
-                    self.tx.query_row("SELECT UUID FROM djmdContent WHERE ID = ?1", [&row_id], |row| row.get(0))?;
+                    self.db.query_row("SELECT UUID FROM djmdContent WHERE ID = ?1", [&row_id], |row| row.get(0))?;
                 let uuid =
                     uuid.filter(|u| u.len() > 3).ok_or_else(|| Error::Refused("the new track has no UUID".into()))?;
                 let relative = format!("/PIONEER/USBANLZ/{}/{}/ANLZ0000.DAT", &uuid[..3], &uuid[3..]);
                 self.set_content(&row_id, "AnalysisDataPath", Value::Text(relative.clone()))?;
                 let analysed: Value =
-                    self.tx
+                    self.db
                         .query_row("SELECT Analysed FROM djmdContent WHERE ID = ?1", [source_id], |row| row.get(0))?;
                 self.set_content(&row_id, "Analysed", analysed)?;
                 relative
             } else {
-                self.tx
+                self.db
                     .query_row("SELECT AnalysisDataPath FROM djmdContent WHERE ID = ?1", [&row_id], |row| {
                         row.get::<_, Option<String>>(0)
                     })?
@@ -1507,6 +1510,7 @@ impl Tx<'_> {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod key_tests {
     use super::*;
 

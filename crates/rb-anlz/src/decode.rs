@@ -1,4 +1,10 @@
 //! Reading what an analysis file holds: waveforms, the beat grid and cues.
+#![allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    clippy::cast_precision_loss,
+    reason = "values are rounded and clamped to the range the format stores; float-to-int casts saturate"
+)]
 
 use crate::{Anlz, CueEntry, Section};
 
@@ -212,6 +218,7 @@ pub fn overview(ext: Option<&Anlz>, ex2: Option<&Anlz>) -> Option<Overview> {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod tests {
     use super::*;
     use crate::cues::{sections, ExportCue};
@@ -283,6 +290,6 @@ mod tests {
         let read: Vec<_> = found.iter().map(|cue| (cue.slot, cue.start_ms, cue.library_kind, cue.is_loop)).collect();
         assert_eq!(read, [(2, 1500, 2, false), (0, 494, 4, true)], "the DAT holds memory cues and A to C");
         assert!(found.iter().all(|cue| cue.color_code.is_none() && cue.comment.is_empty()));
-        assert!(cues(None, None).is_empty());
+        assert_eq!(cues(None, None), []);
     }
 }

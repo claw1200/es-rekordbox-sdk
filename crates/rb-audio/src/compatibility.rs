@@ -385,7 +385,9 @@ mod tests {
         assert_eq!(&bytes[20..24], &[1, 0, 2, 0]);
         assert_eq!(&bytes[34..36], &[16, 0]);
         let frames: Vec<_> = bytes[44..]
-            .chunks_exact(4)
+            .as_chunks::<4>()
+            .0
+            .iter()
             .map(|b| {
                 (
                     f32::from(i16::from_le_bytes([b[0], b[1]])) / 32768.0,

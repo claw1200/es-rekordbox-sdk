@@ -4,6 +4,8 @@ description = "USB sticks and drives rekordbox has exported to: finding them and
 edition.workspace = true
 version.workspace = true
 publish.workspace = true
+rust-version.workspace = true
+license.workspace = true
 
 [dependencies]
 fs2 = "0.4"
@@ -26,3 +28,6 @@ windows-sys = { version = "0.61", features = ["Win32_Devices_DeviceAndDriverInst
 [dev-dependencies]
 rb-usb = { path = "../rb-usb" }
 tempfile = "3"
+
+[lints]
+workspace = true

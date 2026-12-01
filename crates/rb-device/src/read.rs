@@ -70,6 +70,7 @@ fn has_column(conn: &Connection, table: &str, column: &str) -> rusqlite::Result<
     Ok(found)
 }
 
+#[allow(clippy::too_many_lines, reason = "reads every table of the database in one pass")]
 fn from_onelibrary(conn: &Connection, root_name: &str) -> rusqlite::Result<Device> {
     let artists = names(conn, "artist", "artist_id")?;
     let albums = names(conn, "album", "album_id")?;
@@ -218,6 +219,7 @@ fn file_type_of(name: &str) -> i64 {
     }
 }
 
+#[allow(clippy::too_many_lines, reason = "reads every table of the database in one pass")]
 fn from_pdb(bytes: &[u8], root_name: &str) -> Result<Device> {
     use rb_pdb::PageType;
     let pdb = rb_pdb::Pdb::parse(bytes).map_err(db)?;

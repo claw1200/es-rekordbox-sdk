@@ -96,12 +96,11 @@ pub fn song_structure(ext: &Anlz) -> Option<SongStructure> {
         return None;
     }
     let mut body = [section.header.get(BODY_IN_HEADER..)?, &section.payload].concat();
-    let mood = match read_mood(&body) {
-        Some(mood) => mood,
-        None => {
-            unmask(&mut body, phrase_count);
-            read_mood(&body)?
-        }
+    let mood = if let Some(mood) = read_mood(&body) {
+        mood
+    } else {
+        unmask(&mut body, phrase_count);
+        read_mood(&body)?
     };
     let phrases = body
         .get(ENTRIES_IN_BODY..)?
@@ -255,6 +254,7 @@ pub fn song_structure_tag(structure: &SongStructure) -> Section {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod tests {
     use super::*;
 
@@ -304,12 +304,12 @@ mod tests {
         Anlz { header_extra: vec![0; 16], sections: vec![section] }.to_bytes()
     }
 
-    fn read(data: Vec<u8>) -> Option<SongStructure> {
-        song_structure(&crate::parse(&data).unwrap())
+    fn read(data: &[u8]) -> Option<SongStructure> {
+        song_structure(&crate::parse(data).unwrap())
     }
 
     fn written_and_read(structure: &SongStructure) -> SongStructure {
-        read(analysis_file(song_structure_tag(structure))).unwrap()
+        read(&analysis_file(song_structure_tag(structure))).unwrap()
     }
 
     fn festival_anthem() -> Vec<Entry> {
@@ -331,7 +331,7 @@ mod tests {
 
     #[test]
     fn reads_a_high_mood_track_with_its_variants() {
-        let structure = read(pssi(1, 513, &festival_anthem(), false)).unwrap();
+        let structure = read(&pssi(1, 513, &festival_anthem(), false)).unwrap();
         assert_eq!(structure.mood, Mood::High);
         assert_eq!(structure.end_beat, 513);
         assert_eq!(labels(&structure), ["INTRO 1", "UP 1", "UP 2", "CHORUS 1", "DOWN", "UP 3", "CHORUS 2", "OUTRO 2"]);
@@ -341,23 +341,23 @@ mod tests {
 
     #[test]
     fn masked_and_plain_files_read_the_same() {
-        let plain = read(pssi(1, 513, &festival_anthem(), false));
-        let masked = read(pssi(1, 513, &festival_anthem(), true));
+        let plain = read(&pssi(1, 513, &festival_anthem(), false));
+        let masked = read(&pssi(1, 513, &festival_anthem(), true));
         assert_eq!(plain, masked);
     }
 
     #[test]
     fn mid_and_low_moods_name_verses_differently() {
         let entries = || vec![entry(1, 1), entry(33, 4), entry(65, 6), entry(97, 9), entry(129, 10)];
-        let mid = read(pssi(2, 161, &entries(), false)).unwrap();
-        let low = read(pssi(3, 161, &entries(), false)).unwrap();
+        let mid = read(&pssi(2, 161, &entries(), false)).unwrap();
+        let low = read(&pssi(3, 161, &entries(), false)).unwrap();
         assert_eq!(labels(&mid), ["INTRO", "VERSE 3", "VERSE 5", "CHORUS", "OUTRO"]);
         assert_eq!(labels(&low), ["INTRO", "VERSE 1", "VERSE 2", "CHORUS", "OUTRO"]);
     }
 
     #[test]
     fn export_masking_matches_rekordbox_6_and_leaves_masked_tags_alone() {
-        let plain = phrase_section(pssi(1, 513, &festival_anthem(), false));
+        let plain = phrase_section(&pssi(1, 513, &festival_anthem(), false));
         let masked = masked_for_export(&plain);
         assert_eq!(analysis_file(masked.clone()), pssi(1, 513, &festival_anthem(), true));
         assert_eq!(masked_for_export(&masked), masked);
@@ -365,8 +365,8 @@ mod tests {
         assert_eq!(masked_for_export(&other), other);
     }
 
-    fn phrase_section(file: Vec<u8>) -> Section {
-        crate::parse(&file).unwrap().sections.remove(0)
+    fn phrase_section(file: &[u8]) -> Section {
+        crate::parse(file).unwrap().sections.remove(0)
     }
 
     #[test]
@@ -374,7 +374,7 @@ mod tests {
         let mut garbled = pssi(1, 513, &festival_anthem(), false);
         let body_start = 28 + 12 + BODY_IN_HEADER;
         garbled[body_start..body_start + 2].copy_from_slice(&7u16.to_be_bytes());
-        assert_eq!(read(garbled), None);
+        assert_eq!(read(&garbled), None);
     }
 
     #[test]
@@ -384,14 +384,14 @@ mod tests {
             (2, vec![entry(1, 1), entry(33, 4), entry(65, 7), entry(97, 8), entry(129, 9), entry(161, 10)]),
             (3, vec![entry(1, 1), entry(33, 2), entry(65, 5), entry(97, 9), entry(129, 10)]),
         ] {
-            let original = read(pssi(mood, 513, &entries, false)).unwrap();
+            let original = read(&pssi(mood, 513, &entries, false)).unwrap();
             assert_eq!(written_and_read(&original), original);
         }
     }
 
     #[test]
     fn written_tags_match_the_layout_rekordbox_7_writes() {
-        let original = read(pssi(1, 513, &festival_anthem(), false)).unwrap();
+        let original = read(&pssi(1, 513, &festival_anthem(), false)).unwrap();
         assert_eq!(analysis_file(song_structure_tag(&original)), pssi(1, 513, &festival_anthem(), false));
     }
 

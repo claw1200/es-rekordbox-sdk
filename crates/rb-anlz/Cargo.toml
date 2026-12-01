@@ -4,13 +4,17 @@ description = "rekordbox analysis files (ANLZ .DAT, .EXT, .2EX): reading, writin
 edition.workspace = true
 version.workspace = true
 publish.workspace = true
+rust-version.workspace = true
+license.workspace = true
 
 [dependencies]
 rb-model = { path = "../rb-model" }
 serde = { workspace = true }
 thiserror = { workspace = true }
-tracing = { workspace = true }
 
 [dev-dependencies]
 dirs = "5"
 tempfile = "3"
+
+[lints]
+workspace = true

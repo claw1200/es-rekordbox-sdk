@@ -702,8 +702,8 @@ pub fn sibling(dat: &Path, extension: &str) -> PathBuf {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod grid_offset_tests {
-    #![allow(clippy::unwrap_used)]
     use super::*;
     #[test]
     fn offset_edits_preserve_every_other_byte_and_the_original_beats() {

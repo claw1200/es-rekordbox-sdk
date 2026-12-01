@@ -208,7 +208,7 @@ fn library_ownership_mismatch_is_a_non_overridable_blocker() {
     .unwrap();
     let blocker = inspection.diagnostics.iter().find(|item| item.kind == ConflictKind::OwnershipMismatch).unwrap();
     assert_eq!(blocker.severity, Severity::Blocked);
-    assert!(blocker.allowed_resolutions.is_empty());
+    assert_eq!(blocker.allowed_resolutions, [] as [rb_model::conflict::Resolution; 0]);
     let decisions = Decisions { token: inspection.token, resolutions: std::collections::BTreeMap::default() };
     assert!(matches!(
         export(volume.path(), &tracks, &playlists, &other_sync, Some(&decisions)),
@@ -296,7 +296,7 @@ fn changed_source_asset_is_reported_as_informational() {
     let asset = inspection.diagnostics.iter().find(|item| item.kind == ConflictKind::AssetChanged).unwrap();
     assert_eq!(asset.severity, Severity::Information);
     assert_eq!(asset.fields, ["audio"]);
-    assert!(asset.allowed_resolutions.is_empty());
+    assert_eq!(asset.allowed_resolutions, [] as [rb_model::conflict::Resolution; 0]);
 }
 
 #[test]

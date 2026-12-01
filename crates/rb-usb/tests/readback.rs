@@ -132,6 +132,6 @@ fn both_device_libraries_keep_their_artwork_paths() {
         let path = rb_device::paths::volume_path(&first.artwork, &volume).unwrap();
         assert_eq!(std::fs::read(path).unwrap(), b"artwork fixture");
         let second = device.tracks.iter().find(|track| track.title == "Second").unwrap();
-        assert!(second.artwork.is_empty());
+        assert_eq!(second.artwork, "");
     }
 }

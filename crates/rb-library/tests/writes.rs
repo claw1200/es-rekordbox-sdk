@@ -1,3 +1,4 @@
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::print_stdout)]
 use rb_library::fixture::{self, Rows};
 use rb_library::write::{OnRemove, DEPENDENTS};
 use rb_library::{Error, Guard, Library};
@@ -44,7 +45,7 @@ fn remove_hides_the_track_everywhere_and_closes_the_gap() {
 
     assert_eq!(s.lib.tracks(None).unwrap().iter().map(|t| t.id.as_str()).collect::<Vec<_>>(), ["1", "3"]);
     assert_eq!(s.lib.playlist_track_ids("10").unwrap(), ids(&["1".into(), "3".into()]));
-    assert!(s.lib.playlist_track_ids("11").unwrap().is_empty());
+    assert_eq!(s.lib.playlist_track_ids("11").unwrap(), [] as [std::string::String; 0]);
 
     let conn = fixture::connect(s.lib.path()).unwrap();
     let numbers: Vec<i64> = conn
@@ -73,9 +74,9 @@ fn a_restored_track_returns_with_no_playlist_links() {
     s.lib.write(|tx| tx.remove_tracks(&["2".into()])).unwrap();
     s.lib.write(|tx| tx.restore_track("2")).unwrap();
 
-    assert!(s.lib.tracks(Some(&["2".into()])).unwrap().len() == 1);
+    assert_eq!(s.lib.tracks(Some(&["2".into()])).unwrap().len(), 1);
     assert_eq!(s.lib.playlist_track_ids("10").unwrap(), ids(&["1".into(), "3".into()]));
-    assert!(s.lib.playlist_track_ids("11").unwrap().is_empty());
+    assert_eq!(s.lib.playlist_track_ids("11").unwrap(), [] as [std::string::String; 0]);
 }
 
 #[test]
@@ -168,7 +169,7 @@ fn a_new_history_keeps_its_order_and_repeats_and_is_stamped() {
         (made.name.as_str(), made.parent_id.as_str(), made.seq, made.is_folder, made.count),
         ("HISTORY 001", "root", 1, false, Some(3))
     );
-    assert!(!made.date.is_empty());
+    assert_ne!(made.date, "");
     assert_eq!(nodes.iter().find(|n| n.id == second).unwrap().seq, 2);
     assert_eq!(s.lib.history_track_ids(&first).unwrap(), plays);
 
@@ -191,7 +192,7 @@ fn a_history_of_a_removed_track_is_refused_and_changes_nothing() {
     s.lib.write(|tx| tx.remove_tracks(&["3".into()])).unwrap();
     let result = s.lib.write(|tx| tx.create_history("Gig", &["1".into(), "3".into()]));
     assert!(matches!(result, Err(Error::NotFound(_))));
-    assert!(s.lib.histories().unwrap().is_empty());
+    assert_eq!(s.lib.histories().unwrap(), [] as [rb_library::HistoryNode; 0]);
     assert_eq!(counter(&s.lib), 101);
 }
 

@@ -57,6 +57,7 @@ impl Device {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod tests {
     use rb_anlz::cues::{sections, ExportCue};
     use rb_anlz::AnlzBuilder;

@@ -1,3 +1,4 @@
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::print_stdout)]
 use rb_library::fixture::{self, Rows};
 use rb_library::write::AUTO_CUE_COMMENT;
 use rb_library::{AutoCue, CueSort, Error, Guard, Library};
@@ -149,5 +150,5 @@ fn clearing_one_sort_of_cue_leaves_the_other() {
     lib.write(|tx| tx.clear_cues("1", CueSort::Hot)).unwrap();
     assert_eq!(cues(&lib), [(0, 200), (0, 400)]);
     lib.write(|tx| tx.clear_cues("1", CueSort::Memory)).unwrap();
-    assert!(cues(&lib).is_empty());
+    assert_eq!(cues(&lib), [] as [(i64, i64); 0]);
 }

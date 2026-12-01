@@ -251,6 +251,7 @@ pub fn apply_from(beats: &[Beat], from_ms: Option<u32>, edit: Edit) -> Vec<Beat>
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod tests {
     use super::*;
     fn grid() -> Vec<Beat> {

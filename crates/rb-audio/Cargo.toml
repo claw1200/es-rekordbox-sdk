@@ -4,6 +4,8 @@ description = "Audio files as rekordbox and its players see them: where rekordbo
 edition.workspace = true
 version.workspace = true
 publish.workspace = true
+rust-version.workspace = true
+license.workspace = true
 
 [lints]
 workspace = true

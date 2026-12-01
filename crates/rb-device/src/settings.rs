@@ -106,7 +106,7 @@ trait DisplayByte: Copy + PartialEq + Sized + 'static {
     }
 
     fn code(self) -> u8 {
-        Self::CODES.iter().find(|(_, value)| *value == self).map(|(code, _)| *code).expect("every value has a code")
+        Self::CODES.iter().find(|(_, value)| *value == self).map_or(UNSET_BY_OLDER_PLAYERS, |(code, _)| *code)
     }
 
     fn read(file: &[u8; 140]) -> Option<Self> {
@@ -441,6 +441,7 @@ fn updated_pdb(
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod tests {
     use super::*;
 
@@ -610,7 +611,7 @@ mod tests {
         assert_eq!(read(volume.path()).unwrap(), edited);
 
         let path = export_root(volume.path()).join("DEVSETTING.DAT");
-        let marker = std::time::UNIX_EPOCH + std::time::Duration::from_secs(123456);
+        let marker = std::time::UNIX_EPOCH + std::time::Duration::from_secs(123_456);
         let file = std::fs::OpenOptions::new().write(true).open(&path).unwrap();
         file.set_times(std::fs::FileTimes::new().set_modified(marker)).unwrap();
         drop(file);

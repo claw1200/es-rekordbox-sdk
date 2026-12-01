@@ -29,7 +29,9 @@ node check-layers.mjs
 ```
 
 CI also requires `cargo fmt --all --check` and
-`cargo clippy --workspace --all-targets -- -D warnings` to pass.
+`cargo clippy --workspace --all-targets -- -D warnings` to pass, on the Rust version
+pinned in `.github/workflows/ci.yml`. Every crate inherits the workspace lints and
+package fields; cargo warns when one does not.
 
 ## USB Safety Contract
 
