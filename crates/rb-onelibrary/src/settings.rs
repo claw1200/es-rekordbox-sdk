@@ -121,10 +121,7 @@ impl Default for StickSettings {
             colors: reference::COLORS
                 .iter()
                 .enumerate()
-                .map(|(i, name)| ColorName {
-                    id: i64::try_from(i).unwrap_or(0) + 1,
-                    name: (*name).to_owned(),
-                })
+                .map(|(i, name)| ColorName { id: i64::try_from(i).unwrap_or(0) + 1, name: (*name).to_owned() })
                 .collect(),
         }
     }
@@ -147,39 +144,36 @@ impl StickSettings {
     }
 
     fn read_with(path: &Path, strict: bool) -> Result<Self> {
-        let conn = Connection::open_with_flags(
-            path,
-            OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
-        )
-        .map_err(|source| crate::Error::Open { path: path.display().to_string(), source })?;
+        let conn =
+            Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX)
+                .map_err(|source| crate::Error::Open { path: path.display().to_string(), source })?;
         unlock(&conn, &key::passphrase()?)?;
         Self::read_from(&conn, strict)
     }
 
     fn read_from(conn: &Connection, strict: bool) -> Result<Self> {
         let property = conn.query_row(
-                "SELECT COALESCE(deviceName, ''), COALESCE(backGroundColorType, 0)
+            "SELECT COALESCE(deviceName, ''), COALESCE(backGroundColorType, 0)
                  FROM property LIMIT 1",
-                [],
-                |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)),
-            );
+            [],
+            |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)),
+        );
         let (device_name, background_color_type) = if strict { property? } else { property.unwrap_or_default() };
 
         let slots = |sql: &str| -> Result<Vec<MenuSlot>> {
             let mut stmt = conn.prepare(sql)?;
-            let rows = stmt
-                .query_map([], |r| {
-                    let name = r.get::<_, String>(2);
-                    let sequence = r.get::<_, i64>(3);
-                    let visible = r.get::<_, i64>(4);
-                    Ok(MenuSlot {
-                        id: r.get(0)?,
-                        menu_item: r.get(1)?,
-                        name: plain(&if strict { name? } else { name.unwrap_or_default() }),
-                        seq: if strict { sequence? } else { sequence.unwrap_or(0) },
-                        visible: if strict { visible? } else { visible.unwrap_or(0) } != 0,
-                    })
-                })?;
+            let rows = stmt.query_map([], |r| {
+                let name = r.get::<_, String>(2);
+                let sequence = r.get::<_, i64>(3);
+                let visible = r.get::<_, i64>(4);
+                Ok(MenuSlot {
+                    id: r.get(0)?,
+                    menu_item: r.get(1)?,
+                    name: plain(&if strict { name? } else { name.unwrap_or_default() }),
+                    seq: if strict { sequence? } else { sequence.unwrap_or(0) },
+                    visible: if strict { visible? } else { visible.unwrap_or(0) } != 0,
+                })
+            })?;
             if strict {
                 Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
             } else {
@@ -196,25 +190,29 @@ impl StickSettings {
              FROM sort s LEFT JOIN menuItem m ON m.menuItem_id = s.menuItem_id
              ORDER BY s.sort_id",
         )?;
-        let selected: rusqlite::Result<i64> = conn
-            .query_row(
-                "SELECT menuItem_id FROM sort WHERE isSelectedAsSubColumn = 1
+        let selected: rusqlite::Result<i64> = conn.query_row(
+            "SELECT menuItem_id FROM sort WHERE isSelectedAsSubColumn = 1
                  ORDER BY sort_id LIMIT 1",
-                [],
-                |r| r.get(0),
-            );
+            [],
+            |r| r.get(0),
+        );
         let sub_column = if strict {
             match selected {
                 Ok(value) => Some(value),
                 Err(rusqlite::Error::QueryReturnedNoRows) => None,
                 Err(error) => return Err(error.into()),
             }
-        } else { selected.ok() };
+        } else {
+            selected.ok()
+        };
 
         let mut stmt = conn.prepare("SELECT color_id, COALESCE(name, '') FROM color ORDER BY color_id")?;
         let rows = stmt.query_map([], |r| Ok(ColorName { id: r.get(0)?, name: r.get(1)? }))?;
-        let colors = if strict { rows.collect::<rusqlite::Result<Vec<_>>>()? }
-            else { rows.filter_map(std::result::Result::ok).collect() };
+        let colors = if strict {
+            rows.collect::<rusqlite::Result<Vec<_>>>()?
+        } else {
+            rows.filter_map(std::result::Result::ok).collect()
+        };
 
         Ok(Self { device_name, background_color_type, categories, sorts, sub_column, colors })
     }
@@ -225,11 +223,9 @@ impl StickSettings {
     /// stick does not have is skipped rather than inserted, so a database
     /// from a newer rekordbox is never given rows it did not ask for.
     pub fn write(&self, path: &Path) -> Result<()> {
-        let conn = Connection::open_with_flags(
-            path,
-            OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX,
-        )
-        .map_err(|source| crate::Error::Open { path: path.display().to_string(), source })?;
+        let conn =
+            Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX)
+                .map_err(|source| crate::Error::Open { path: path.display().to_string(), source })?;
         unlock(&conn, &key::passphrase()?)?;
 
         crate::durable_writes(&conn)?;
@@ -256,10 +252,7 @@ impl StickSettings {
             )?;
         }
         for color in &self.colors {
-            tx.execute(
-                "UPDATE color SET name = ?1 WHERE color_id = ?2",
-                params![color.name, color.id],
-            )?;
+            tx.execute("UPDATE color SET name = ?1 WHERE color_id = ?2", params![color.name, color.id])?;
         }
         tx.commit()?;
 
@@ -382,4 +375,3 @@ mod renumber_tests {
         assert_eq!(out.iter().find(|s| s.id == 2).unwrap().seq, 3);
     }
 }
-

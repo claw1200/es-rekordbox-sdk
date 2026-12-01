@@ -31,7 +31,10 @@ fn main() {
         let at = 28 + i * 16;
         println!(
             "  table type={:<2} empty_candidate={:<4} first={:<4} last={:<4}",
-            u4(&bytes, at), u4(&bytes, at + 4), u4(&bytes, at + 8), u4(&bytes, at + 12)
+            u4(&bytes, at),
+            u4(&bytes, at + 4),
+            u4(&bytes, at + 8),
+            u4(&bytes, at + 12)
         );
     }
     let tail = 28 + num_tables * 16;
@@ -54,7 +57,8 @@ fn main() {
         );
         println!("  header: {}", hex(&p[..0x28]));
         let is_data = p[0x1b] & 0x40 == 0;
-        let num_rows = if num_rows_large > num_rows_small && num_rows_large != 0x1fff { num_rows_large } else { num_rows_small };
+        let num_rows =
+            if num_rows_large > num_rows_small && num_rows_large != 0x1fff { num_rows_large } else { num_rows_small };
         if !is_data || num_rows == 0 {
             let body = &p[0x28..];
             if body.iter().any(|&b| b != 0) {
@@ -80,7 +84,12 @@ fn main() {
             let start = 0x28 + *ofs as usize;
             let end = sorted.iter().find(|&&o| o > *ofs).map_or(u2(p, 0x1c) as usize + 0x28, |&o| 0x28 + o as usize);
             let end = end.min(page_size).max(start);
-            println!("  row {n:<3} @{ofs:04x} {}len={} {}", if *present { "" } else { "DELETED " }, end - start, hex(&p[start..end]));
+            println!(
+                "  row {n:<3} @{ofs:04x} {}len={} {}",
+                if *present { "" } else { "DELETED " },
+                end - start,
+                hex(&p[start..end])
+            );
         }
     }
 }

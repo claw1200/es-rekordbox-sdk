@@ -147,9 +147,7 @@ pub(crate) fn u4(b: &[u8], at: usize) -> u32 {
 /// still read whole. It now writes them as rekordbox does. On rekordbox's pages `0x22`
 /// is a row's index, so it is never above the packed length.
 fn row_index_len(page: &[u8]) -> u32 {
-    let packed = u32::from(u1(page, 0x18))
-        | u32::from(u1(page, 0x19)) << 8
-        | u32::from(u1(page, 0x1a)) << 16;
+    let packed = u32::from(u1(page, 0x18)) | u32::from(u1(page, 0x19)) << 8 | u32::from(u1(page, 0x1a)) << 16;
     let offsets = packed & 0x1fff;
     let legacy = u32::from(u2(page, 0x22));
     if offsets == 0xff && legacy > offsets && legacy != 0x1fff {
@@ -165,8 +163,11 @@ impl<'a> Pdb<'a> {
         let pdb = Self::parse(bytes)?;
         let page_size = pdb.page_size as usize;
         let declared = u4(bytes, 8) as usize;
-        if declared > 64 || declared != pdb.tables.len() || 28 + declared * 16 > page_size
-            || !bytes.len().is_multiple_of(page_size) {
+        if declared > 64
+            || declared != pdb.tables.len()
+            || 28 + declared * 16 > page_size
+            || !bytes.len().is_multiple_of(page_size)
+        {
             return Err(PdbError::InvalidStructure("Truncated or unsupported table directory/pages".into()));
         }
         let mut kinds = std::collections::BTreeSet::new();
@@ -195,12 +196,15 @@ impl<'a> Pdb<'a> {
                     for row in 0..count {
                         let base = page_size - (row / 16) * 0x24;
                         if u2(page, base - 4) & (1 << (row % 16)) != 0
-                            && PAGE_HEADER_LEN + usize::from(u2(page, base - 6 - 2 * (row % 16))) >= heap_end {
+                            && PAGE_HEADER_LEN + usize::from(u2(page, base - 6 - 2 * (row % 16))) >= heap_end
+                        {
                             return Err(PdbError::InvalidStructure("Live row points outside the page heap".into()));
                         }
                     }
                 }
-                if index == table.last_page { break; }
+                if index == table.last_page {
+                    break;
+                }
                 index = u4(page, 0x0c);
             }
         }
@@ -269,8 +273,7 @@ impl<'a> Pdb<'a> {
                     let base = self.page_size as usize - (group as usize * 0x24);
                     let flags_at = page + base.wrapping_sub(4);
                     let present = u2(self.bytes, flags_at);
-                    let in_group =
-                        if group < groups - 1 { 16 } else { (num_rows - 1) % 16 + 1 };
+                    let in_group = if group < groups - 1 { 16 } else { (num_rows - 1) % 16 + 1 };
                     for row in 0..in_group {
                         if present & (1 << row) == 0 {
                             continue; // deleted: index entry survives, data does not
@@ -330,9 +333,7 @@ impl<'a> Pdb<'a> {
             mangled if mangled % 2 == 1 => {
                 // "incremented, doubled, and incremented again"
                 let len = ((mangled as usize).saturating_sub(1) / 2).saturating_sub(1);
-                b.get(offset + 1..offset + 1 + len)
-                    .map(|s| String::from_utf8_lossy(s).into_owned())
-                    .unwrap_or_default()
+                b.get(offset + 1..offset + 1 + len).map(|s| String::from_utf8_lossy(s).into_owned()).unwrap_or_default()
             }
             _ => String::new(),
         }
@@ -374,10 +375,7 @@ impl<'a> Pdb<'a> {
 
     /// Row counts per table, which is the cheapest useful summary of a file.
     pub fn census(&self) -> BTreeMap<String, usize> {
-        self.tables
-            .iter()
-            .map(|t| (t.page_type.name(), self.rows(t).len()))
-            .collect()
+        self.tables.iter().map(|t| (t.page_type.name(), self.rows(t).len())).collect()
     }
 }
 
@@ -451,10 +449,7 @@ impl Pdb<'_> {
     fn simple_named(&self, table: &TableRef, id_at: usize, name_at: usize) -> Vec<NamedRow> {
         self.rows(table)
             .into_iter()
-            .map(|row| NamedRow {
-                id: self.u4_at(row, id_at),
-                name: self.string_at(row.offset + name_at),
-            })
+            .map(|row| NamedRow { id: self.u4_at(row, id_at), name: self.string_at(row.offset + name_at) })
             .collect()
     }
 
@@ -464,9 +459,18 @@ impl Pdb<'_> {
         self.table(PageType::Other(11)).map(|t| self.simple_named(t, 0, 4)).unwrap_or_default()
     }
     pub fn played_history_entries(&self) -> Vec<PlaylistEntry> {
-        self.table(PageType::Other(12)).map(|t| self.rows(t).into_iter().map(|r| PlaylistEntry {
-            track_id: self.u4_at(r,0), playlist_id: self.u4_at(r,4), entry_index: self.u4_at(r,8),
-        }).collect()).unwrap_or_default()
+        self.table(PageType::Other(12))
+            .map(|t| {
+                self.rows(t)
+                    .into_iter()
+                    .map(|r| PlaylistEntry {
+                        track_id: self.u4_at(r, 0),
+                        playlist_id: self.u4_at(r, 4),
+                        entry_index: self.u4_at(r, 8),
+                    })
+                    .collect()
+            })
+            .unwrap_or_default()
     }
 
     /// Decodes a name table, dispatching on its layout.
@@ -480,10 +484,7 @@ impl Pdb<'_> {
             PageType::Colors => self
                 .rows(table)
                 .into_iter()
-                .map(|row| NamedRow {
-                    id: u32::from(self.u2_at(row, 5)),
-                    name: self.string_at(row.offset + 8),
-                })
+                .map(|row| NamedRow { id: u32::from(self.u2_at(row, 5)), name: self.string_at(row.offset + 8) })
                 .collect(),
             // Artists and albums point at their name by offset, and artists use
             // a two-byte offset when the subtype says the name is far away.
@@ -643,12 +644,21 @@ impl Pdb<'_> {
         let end = name_at + self.string_len_at(name_at).ok_or_else(invalid)?;
         let page = self.bytes.get(row.page_offset..row.page_offset + self.page_size as usize).ok_or_else(invalid)?;
         let footer = (row_index_len(page) as usize).div_ceil(16) * 0x24;
-        if footer > self.page_size as usize - PAGE_HEADER_LEN { return Err(invalid()); }
-        let bound = live.iter().filter(|next| next.page_offset == row.page_offset && next.offset > row.offset)
-            .map(|next| next.offset).min()
+        if footer > self.page_size as usize - PAGE_HEADER_LEN {
+            return Err(invalid());
+        }
+        let bound = live
+            .iter()
+            .filter(|next| next.page_offset == row.page_offset && next.offset > row.offset)
+            .map(|next| next.offset)
+            .min()
             .unwrap_or(row.page_offset + self.page_size as usize - footer);
-        if end > bound || property.created_date.len() != 10 || !property.created_date.is_ascii()
-            || !property.db_version.is_ascii() || property.background_color > 8 {
+        if end > bound
+            || property.created_date.len() != 10
+            || !property.created_date.is_ascii()
+            || !property.db_version.is_ascii()
+            || property.background_color > 8
+        {
             return Err(invalid());
         }
         Ok(Some(property))

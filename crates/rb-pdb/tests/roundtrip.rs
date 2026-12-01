@@ -33,11 +33,8 @@ fn a_built_file_parses_back() {
 fn many_rows_span_groups_and_pages() {
     // More than 16 forces multiple row groups; enough bytes forces a new page.
     let names: Vec<String> = (0..300).map(|i| format!("Genre number {i:03}")).collect();
-    let rows: Vec<Vec<u8>> = names
-        .iter()
-        .enumerate()
-        .map(|(i, n)| genre_row(u32::try_from(i).unwrap() + 1, n))
-        .collect();
+    let rows: Vec<Vec<u8>> =
+        names.iter().enumerate().map(|(i, n)| genre_row(u32::try_from(i).unwrap() + 1, n)).collect();
 
     let mut file = FileBuilder::new(PAGE);
     file.add_table(1, &rows);
@@ -72,10 +69,7 @@ fn utf16_strings_round_trip() {
     file.add_table(1, &[genre_row(1, "Drum & Bass — Liquid ✨")]);
     let bytes = file.finish();
     let pdb = Pdb::parse(&bytes).unwrap();
-    assert_eq!(
-        pdb.named_rows(pdb.table(PageType::Genres).unwrap())[0].name,
-        "Drum & Bass — Liquid ✨"
-    );
+    assert_eq!(pdb.named_rows(pdb.table(PageType::Genres).unwrap())[0].name, "Drum & Bass — Liquid ✨");
 }
 
 #[test]
@@ -120,8 +114,7 @@ fn deleted_rows_are_skipped() {
     file.extend_from_slice(&page);
 
     let pdb = Pdb::parse(&file).unwrap();
-    let names: Vec<String> =
-        pdb.named_rows(pdb.table(PageType::Genres).unwrap()).into_iter().map(|r| r.name).collect();
+    let names: Vec<String> = pdb.named_rows(pdb.table(PageType::Genres).unwrap()).into_iter().map(|r| r.name).collect();
     assert_eq!(names, vec!["Kept".to_owned(), "AlsoKept".to_owned()]);
 }
 
@@ -157,7 +150,7 @@ fn a_self_referential_page_chain_terminates() {
     file[28..32].copy_from_slice(&1_u32.to_le_bytes());
     file[36..40].copy_from_slice(&1_u32.to_le_bytes());
     file[40..44].copy_from_slice(&999_u32.to_le_bytes()); // last page never reached
-    // Page 1 points at itself.
+                                                          // Page 1 points at itself.
     file[PAGE + 0x0c..PAGE + 0x10].copy_from_slice(&1_u32.to_le_bytes());
     let pdb = Pdb::parse(&file).unwrap();
     let _ = pdb.census(); // must return, not hang
@@ -166,8 +159,8 @@ fn a_self_referential_page_chain_terminates() {
 // ---- writing every table type ----
 
 use rb_pdb::rows::{
-    album_row, artist_row, color_row, key_row, playlist_entry_row, playlist_row,
-    simple_named_row, track_row, TrackInput,
+    album_row, artist_row, color_row, key_row, playlist_entry_row, playlist_row, simple_named_row, track_row,
+    TrackInput,
 };
 
 #[test]
@@ -175,9 +168,14 @@ fn track_record_control_words_match_the_player_accepted_layout() {
     // Independent byte assertions: the semantic parser ignores these words
     // and previously round-tripped records that the CDJ displayed as empty.
     for (filename, format) in [
-        ("track.mp3", 1_u16), ("TRACK.MP3", 1), ("track.m4a", 4),
-        ("track.aac", 4), ("track.flac", 5), ("track.wav", 11),
-        ("track.aif", 12), ("track.aiff", 12),
+        ("track.mp3", 1_u16),
+        ("TRACK.MP3", 1),
+        ("track.m4a", 4),
+        ("track.aac", 4),
+        ("track.flac", 5),
+        ("track.wav", 11),
+        ("track.aif", 12),
+        ("track.aiff", 12),
     ] {
         let row = track_row(&TrackInput { filename: filename.into(), ..Default::default() });
         assert_eq!(&row[..2], &[0x24, 0], "{filename}: track subtype");
@@ -278,17 +276,8 @@ fn every_name_table_round_trips() {
 #[test]
 fn playlists_and_their_entries_round_trip() {
     let mut file = FileBuilder::new(PAGE);
-    file.add_table(
-        7,
-        &[
-            playlist_row(1, 0, 1, true, "USB"),
-            playlist_row(2, 1, 1, false, "Melodic Vox"),
-        ],
-    );
-    file.add_table(
-        8,
-        &[playlist_entry_row(1, 100, 2), playlist_entry_row(2, 101, 2)],
-    );
+    file.add_table(7, &[playlist_row(1, 0, 1, true, "USB"), playlist_row(2, 1, 1, false, "Melodic Vox")]);
+    file.add_table(8, &[playlist_entry_row(1, 100, 2), playlist_entry_row(2, 101, 2)]);
     let bytes = file.finish();
     let pdb = Pdb::parse(&bytes).unwrap();
 
@@ -354,9 +343,8 @@ fn many_tracks_span_pages_and_all_survive() {
 #[test]
 fn rekordbox_playlist_rows_read_and_write_the_same() {
     let real: Vec<u8> = vec![
-        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00,
-        0x00, 0x00, 0x00, 0x00, 0x1b, b'N', b'P', b'3', b'-', b'T', b'E', b'S', b'T', b'-', b'M', b'P',
-        b'3',
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x1b, b'N', b'P', b'3', b'-', b'T', b'E', b'S', b'T', b'-', b'M', b'P', b'3',
     ];
     let ours = rb_pdb::rows::playlist_row(1, 0, 0, false, "NP3-TEST-MP3");
     assert_eq!(ours, real, "the row a player reads must be rekordbox's");
@@ -379,8 +367,8 @@ fn rekordbox_playlist_rows_read_and_write_the_same() {
 #[test]
 fn rekordbox_album_and_colour_rows_read_and_write_the_same() {
     let album: Vec<u8> = vec![
-        0x80, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00,
-        0x00, 0x00, 0x00, 0x00, 0x03, 0x16, 0x13, b'F', b'r', b'e', b'a', b'k', b' ', b'E', b'P',
+        0x80, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x03, 0x16, 0x13, b'F', b'r', b'e', b'a', b'k', b' ', b'E', b'P',
     ];
     assert_eq!(rb_pdb::rows::album_row(1, 0, "Freak EP"), album);
     let pink: Vec<u8> = vec![0x00, 0x00, 0x00, 0x00, 0x01, 0x01, 0x00, 0x00, 0x0b, b'P', b'i', b'n', b'k'];
@@ -421,7 +409,6 @@ fn a_long_ascii_string_reads_and_writes_as_rekordbox_does() {
     let rows = pdb.named_rows(pdb.table(rb_pdb::PageType::Genres).expect("table"));
     assert_eq!(rows[0].name, path);
 }
-
 
 /// rekordbox's `exportExt.pdb` type-4 pages [OBS, a rekordbox 7 export
 /// posted on #316]: full to the byte, `0x20` 1 and `0x22` the last row's

@@ -9,10 +9,28 @@ use rb_onelibrary::{key, ExportLibrary};
 
 /// Every table a real export carries, whether or not it holds rows.
 const EXPECTED_TABLES: &[&str] = &[
-    "album", "artist", "category", "color", "content", "cue", "genre", "history",
-    "history_content", "hotCueBankList", "hotCueBankList_cue", "image", "key", "label",
-    "menuItem", "myTag", "myTag_content", "playlist", "playlist_content", "property",
-    "recommendedLike", "sort",
+    "album",
+    "artist",
+    "category",
+    "color",
+    "content",
+    "cue",
+    "genre",
+    "history",
+    "history_content",
+    "hotCueBankList",
+    "hotCueBankList_cue",
+    "image",
+    "key",
+    "label",
+    "menuItem",
+    "myTag",
+    "myTag_content",
+    "playlist",
+    "playlist_content",
+    "property",
+    "recommendedLike",
+    "sort",
 ];
 
 fn built() -> (tempfile::TempDir, std::path::PathBuf) {
@@ -100,11 +118,9 @@ fn tracks_read_back_exactly_as_written() {
 
     assert_eq!(db.count("content").unwrap(), 3);
     let (title, bpm, path_text, rating, comment): (String, i64, String, i64, String) = conn
-        .query_row(
-            "SELECT title, bpmx100, path, rating, djComment FROM content WHERE content_id = 2",
-            [],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
-        )
+        .query_row("SELECT title, bpmx100, path, rating, djComment FROM content WHERE content_id = 2", [], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))
+        })
         .unwrap();
     assert_eq!(title, "Track 1");
     assert_eq!(bpm, 12_801);
@@ -113,9 +129,8 @@ fn tracks_read_back_exactly_as_written() {
     assert_eq!(comment, "5A - Am - 128");
 
     // The search column is filled from the title, as the reference does.
-    let search: String = conn
-        .query_row("SELECT titleForSearch FROM content WHERE content_id = 2", [], |r| r.get(0))
-        .unwrap();
+    let search: String =
+        conn.query_row("SELECT titleForSearch FROM content WHERE content_id = 2", [], |r| r.get(0)).unwrap();
     assert_eq!(search, title);
 }
 
@@ -154,11 +169,9 @@ fn the_playlist_tree_reads_back_in_order() {
     assert_eq!(name, "Friday");
     assert_eq!(parent, 0, "the top level is 0 here, not the string root");
 
-    let mut stmt = conn
-        .prepare("SELECT content_id FROM playlist_content WHERE playlist_id = 1 ORDER BY sequenceNo")
-        .unwrap();
-    let order: Vec<i64> =
-        stmt.query_map([], |r| r.get(0)).unwrap().filter_map(Result::ok).collect();
+    let mut stmt =
+        conn.prepare("SELECT content_id FROM playlist_content WHERE playlist_id = 1 ORDER BY sequenceNo").unwrap();
+    let order: Vec<i64> = stmt.query_map([], |r| r.get(0)).unwrap().filter_map(Result::ok).collect();
     assert_eq!(order, vec![1, 2, 3]);
 }
 
@@ -168,11 +181,9 @@ fn the_property_row_reports_what_was_written() {
     let db = ExportLibrary::open_read_only(&path).unwrap();
     let (device, version, count, created): (String, String, i64, String) = db
         .connection()
-        .query_row(
-            "SELECT deviceName, dbVersion, numberOfContents, createdDate FROM property",
-            [],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
-        )
+        .query_row("SELECT deviceName, dbVersion, numberOfContents, createdDate FROM property", [], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))
+        })
         .unwrap();
     assert_eq!(device, "RBXPORT");
     assert_eq!(version, DB_VERSION);
@@ -192,19 +203,13 @@ fn the_browse_menus_match_the_reference_export() {
     assert_eq!(db.count("color").unwrap(), 8);
 
     // The names carry the annotation markers a player translates on.
-    let name: String = conn
-        .query_row("SELECT name FROM menuItem WHERE menuItem_id = 2", [], |r| r.get(0))
-        .unwrap();
+    let name: String = conn.query_row("SELECT name FROM menuItem WHERE menuItem_id = 2", [], |r| r.get(0)).unwrap();
     assert_eq!(name, "\u{FFFA}ARTIST\u{FFFB}");
-    let kind: i64 = conn
-        .query_row("SELECT kind FROM menuItem WHERE menuItem_id = 2", [], |r| r.get(0))
-        .unwrap();
+    let kind: i64 = conn.query_row("SELECT kind FROM menuItem WHERE menuItem_id = 2", [], |r| r.get(0)).unwrap();
     assert_eq!(kind, 129);
 
     // Colour ids line up with rekordbox's own order.
-    let yellow: String = conn
-        .query_row("SELECT name FROM color WHERE color_id = 4", [], |r| r.get(0))
-        .unwrap();
+    let yellow: String = conn.query_row("SELECT name FROM color WHERE color_id = 4", [], |r| r.get(0)).unwrap();
     assert_eq!(yellow, "Yellow");
 }
 
@@ -238,21 +243,14 @@ fn text_that_would_break_naive_sql_round_trips() {
     let awkward = "O'Brien \"quoted\"; DROP TABLE content;-- とんかつ 🎧";
     let artist = builder.intern(LookupTable::Artist, awkward).unwrap();
     builder
-        .add_track(&Track {
-            content_id: 1,
-            title: awkward.to_owned(),
-            artist_id: Some(artist),
-            ..Track::default()
-        })
+        .add_track(&Track { content_id: 1, title: awkward.to_owned(), artist_id: Some(artist), ..Track::default() })
         .unwrap();
     builder.finish("X", "2026-09-07", 0).unwrap();
 
     let db = ExportLibrary::open_read_only(&path).unwrap();
     assert_eq!(db.count("content").unwrap(), 1, "the table survived");
-    let title: String = db
-        .connection()
-        .query_row("SELECT title FROM content WHERE content_id = 1", [], |r| r.get(0))
-        .unwrap();
+    let title: String =
+        db.connection().query_row("SELECT title FROM content WHERE content_id = 1", [], |r| r.get(0)).unwrap();
     assert_eq!(title, awkward);
 }
 

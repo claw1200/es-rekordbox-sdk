@@ -10,6 +10,9 @@ fn main() {
     let pdb = rb_pdb::Pdb::parse(&bytes).expect("parse");
     let table = pdb.table(rb_pdb::PageType::Tracks).expect("tracks");
     for t in pdb.track_rows(table) {
-        println!("{}\t{}\t{}\t{}\t{}\t{}\t{}", t.id, t.analyze_path, t.filename, t.file_size, t.duration_sec, t.title, t.file_path);
+        println!(
+            "{}\t{}\t{}\t{}\t{}\t{}\t{}",
+            t.id, t.analyze_path, t.filename, t.file_size, t.duration_sec, t.title, t.file_path
+        );
     }
 }

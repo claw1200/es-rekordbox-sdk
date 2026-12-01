@@ -35,7 +35,9 @@ fn other_pages(bytes: &[u8], page_type: u32) -> Vec<(usize, Vec<u8>)> {
         .chunks(PAGE)
         .enumerate()
         .skip(1)
-        .filter(|(_, page)| page.iter().any(|&b| b != 0) && u32::from_le_bytes(page[8..12].try_into().unwrap()) != page_type)
+        .filter(|(_, page)| {
+            page.iter().any(|&b| b != 0) && u32::from_le_bytes(page[8..12].try_into().unwrap()) != page_type
+        })
         .map(|(i, page)| (i, page.to_vec()))
         .collect()
 }
@@ -84,7 +86,9 @@ fn a_table_shrinks_and_the_pages_it_left_hold_nothing() {
         .chunks(PAGE)
         .enumerate()
         .filter(|(i, page)| {
-            u32::from_le_bytes(page[8..12].try_into().unwrap()) == 8 && !in_chain(u32::try_from(*i).unwrap()) && page.iter().any(|&b| b != 0)
+            u32::from_le_bytes(page[8..12].try_into().unwrap()) == 8
+                && !in_chain(u32::try_from(*i).unwrap())
+                && page.iter().any(|&b| b != 0)
         })
         .count();
     assert_eq!(leftover, 0, "no page of the old chain may still claim the table");
@@ -121,7 +125,9 @@ fn the_header_counts_the_pages_and_sequence_it_used() {
 #[test]
 fn a_rename_of_one_row_leaves_the_other_tables_alone() {
     let before = file_with(10);
-    let after = replace_table(&before, 7, &[playlist_row(1, 0, 1, false, "Renamed"), playlist_row(2, 0, 2, true, "Folder")]).unwrap();
+    let after =
+        replace_table(&before, 7, &[playlist_row(1, 0, 1, false, "Renamed"), playlist_row(2, 0, 2, true, "Folder")])
+            .unwrap();
     let pdb = Pdb::parse(&after).unwrap();
     let nodes = pdb.playlist_nodes(pdb.table(PageType::PlaylistTree).unwrap());
     assert_eq!(nodes[0].name, "Renamed");

@@ -83,7 +83,8 @@ fn a_file_with_no_rows_still_names_a_sequence_above_its_index_pages() {
 #[test]
 fn replacing_a_table_keeps_the_header_above_every_page() {
     let before = export_like();
-    let grown = replace_table(&before, 8, &(1..=2000).map(|i| playlist_entry_row(i, 1000 + i, 1)).collect::<Vec<_>>()).unwrap();
+    let grown =
+        replace_table(&before, 8, &(1..=2000).map(|i| playlist_entry_row(i, 1000 + i, 1)).collect::<Vec<_>>()).unwrap();
     assert_header_above_every_page(&grown);
     let emptied = replace_table(&grown, 8, &[]).unwrap();
     assert_header_above_every_page(&emptied);
@@ -104,12 +105,16 @@ fn a_file_whose_header_names_a_page_is_moved_past_it_on_the_next_write() {
     old[page * PAGE + 0x10..page * PAGE + 0x14].copy_from_slice(&newest.to_le_bytes());
     let rewritten = replace_single_page_table(&old, 19, &[genre_row(3, "z")]).unwrap();
     assert_header_above_every_page(&rewritten);
-    assert_eq!(&rewritten[0x18..], &{
-        let mut expected = old.clone();
-        let fresh = replace_single_page_table(&old, 19, &[genre_row(3, "z")]).unwrap();
-        expected[page * PAGE..(page + 1) * PAGE].copy_from_slice(&fresh[page * PAGE..(page + 1) * PAGE]);
-        expected
-    }[0x18..], "only the header sequence and the page change");
+    assert_eq!(
+        &rewritten[0x18..],
+        &{
+            let mut expected = old.clone();
+            let fresh = replace_single_page_table(&old, 19, &[genre_row(3, "z")]).unwrap();
+            expected[page * PAGE..(page + 1) * PAGE].copy_from_slice(&fresh[page * PAGE..(page + 1) * PAGE]);
+            expected
+        }[0x18..],
+        "only the header sequence and the page change"
+    );
 }
 
 #[test]

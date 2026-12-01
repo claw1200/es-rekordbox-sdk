@@ -36,7 +36,10 @@ fn word(bytes: &[u8], at: usize) -> u16 {
 
 /// The start of every data page, of any table.
 fn data_pages(bytes: &[u8]) -> Vec<usize> {
-    (1..bytes.len() / PAGE).map(|page| page * PAGE).filter(|&at| bytes[at + 0x1b] & 0x40 == 0 && bytes[at + 0x1b] != 0).collect()
+    (1..bytes.len() / PAGE)
+        .map(|page| page * PAGE)
+        .filter(|&at| bytes[at + 0x1b] & 0x40 == 0 && bytes[at + 0x1b] != 0)
+        .collect()
 }
 
 /// The start of each playlist-entry data page holding more than 255 rows.

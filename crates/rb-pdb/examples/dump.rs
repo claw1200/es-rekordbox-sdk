@@ -9,7 +9,10 @@ fn main() {
     let bytes = std::fs::read(&path).expect("read");
     let pdb = match rb_pdb::Pdb::parse(&bytes) {
         Ok(p) => p,
-        Err(e) => { println!("parse failed: {e}"); return; }
+        Err(e) => {
+            println!("parse failed: {e}");
+            return;
+        }
     };
     println!("{} ({} bytes)", path, bytes.len());
     println!("  page size {}  tables {}", pdb.page_size, pdb.tables.len());
