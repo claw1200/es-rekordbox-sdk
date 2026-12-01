@@ -4,8 +4,9 @@ A Rust workspace for reading and writing Rekordbox libraries and exported USB
 volumes. Export Studio is the first consumer; the SDK packages expose generic
 records and services without Electron, N-API, application sessions, or UI state.
 
-This repository contains the tested `rbl-*` format/export implementation and the
-application-independent `rb-*` APIs layered over it. It does not contain a CLI.
+The SDK is ours. Parts of it began as rbxport 1.9.0 and still carry `rbl-*` names
+while they are folded into the `rb-*` crates; see [UPSTREAM.md](UPSTREAM.md). It does
+not contain a CLI.
 
 ## Crates
 
@@ -13,31 +14,23 @@ application-independent `rb-*` APIs layered over it. It does not contain a CLI.
 - `rb-storage`: durable filesystem publication and recovery primitives.
 - `rb-library`: guarded `master.db` access and transactions.
 - `rb-device`: mounted volume discovery and eject (macOS and Windows), device-library reads, and device settings.
-- `rb-anlz`: locating ANLZ files, waveforms, phrases, cues and timeline shifts, on the `rbl-anlz` codec.
+- `rb-anlz`: ANLZ analysis files: parsing and writing them, waveforms, beat grids, phrases, cues and timeline shifts.
 - `rb-audio`: where rekordbox's timeline starts in an audio file, read from the file alone.
 - `rb-usb`: typed inspection, export, and explicit recovery service.
-- `rbl-*`: tested format codecs, database builders/readers, and export engine.
-
-The `rbl-db`, `rbl-index`, `rbl-analysis`, and `rbl-devices` crates are retained
-because upstream-derived tests and examples for shipped crates use their
-fixtures and helper implementations. They are not user-facing SDK capabilities,
-and their standalone suites are excluded from standard SDK validation.
+- `rbl-*`: format codecs, stick database builders and readers, and the export engine,
+  derived from rbxport and being folded into the `rb-*` crates.
 
 ## Build And Test
 
 Requires Rust 1.89 or newer.
 
 ```sh
-cargo check --workspace --locked --exclude rbl-analysis --exclude rbl-db \
-	--exclude rbl-devices --exclude rbl-index
-cargo test --workspace --locked --exclude rbl-analysis --exclude rbl-db \
-	--exclude rbl-devices --exclude rbl-index
+cargo test --workspace --locked
 node check-layers.mjs
-node check-upstream.mjs /path/to/rbxport-at-pinned-commit
 ```
 
-Format only the `rb-*` crates. The `rbl-*` sources must stay byte-identical to upstream,
-so a workspace-wide `cargo fmt` would fail the provenance check:
+Format the `rb-*` crates. The `rbl-*` crates aren't rustfmt-formatted yet, so formatting
+them whole would bury real changes; format each one as it is folded into an `rb-*` crate:
 
 ```sh
 cargo fmt -p rb-anlz -p rb-audio -p rb-device -p rb-library -p rb-model -p rb-storage -p rb-usb
@@ -80,10 +73,9 @@ explicitly before retrying. Settings and exports share its recovery journal and
 storage lease. Callers must also prevent external editors (including rekordbox)
 from writing concurrently; these leases serialize SDK operations, not rekordbox.
 Waveform divisions and MYSETTING/MYSETTING2/DJMMYSETTING player preferences are not
-implemented. This ports the supported settings surface from retained
-`rbl-devices`; it does not remove that crate or complete the inventory in #5.
-See [DEVICE_SETTINGS.md](DEVICE_SETTINGS.md) for the source-linked remaining
-differences and dev/example dependency context.
+implemented. This ports the supported settings surface from rbxport's
+`rbl-devices`. See [DEVICE_SETTINGS.md](DEVICE_SETTINGS.md) for what that crate
+had that the SDK does not.
 
 ## License
 

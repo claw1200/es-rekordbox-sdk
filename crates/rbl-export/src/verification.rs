@@ -307,7 +307,7 @@ fn verify_assets(
                     if !companion.is_file() { continue; }
                     let parsed = std::fs::read(&companion).map_err(std::io::Error::other).and_then(|bytes| {
                         crate::incremental::read_bytes(&companion, bytes.len() as u64);
-                        rbl_anlz::parse(&bytes).map_err(std::io::Error::other)
+                        rb_anlz::parse(&bytes).map_err(std::io::Error::other)
                     });
                     match parsed {
                         Ok(file) => {
@@ -369,7 +369,7 @@ mod tests {
         std::fs::create_dir_all(audio_file.parent().unwrap()).unwrap();
         std::fs::create_dir_all(analysis_file.parent().unwrap()).unwrap();
         std::fs::write(&audio_file, b"audio").unwrap();
-        std::fs::write(&analysis_file, rbl_anlz::AnlzBuilder::new().path("/stale-audio.mp3").finish()).unwrap();
+        std::fs::write(&analysis_file, rb_anlz::AnlzBuilder::new().path("/stale-audio.mp3").finish()).unwrap();
 
         let library = Library {
             tracks: vec![Track { id: 1, title: "Track".into(), path: audio.into(), analysis: analysis.into(), ..Track::default() }],

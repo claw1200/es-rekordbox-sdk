@@ -1,6 +1,6 @@
 //! Windows gives each volume a drive letter. A drive can be ejected when Plug and Play offers its
 //! device for safe removal, or its media is removable; ejecting goes through Plug and Play, as
-//! "Safely Remove Hardware" does. Ported from `rbl-devices`.
+//! "Safely Remove Hardware" does. Ported from rbxport's `rbl-devices`.
 //!
 //! Volumes and disks are only queried through handles with no read or write access, which need
 //! no administrator rights. An eject request makes Windows ask every program holding a file on

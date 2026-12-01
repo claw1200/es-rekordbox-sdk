@@ -11,7 +11,7 @@
 use std::path::Path;
 
 /// Crates whose code writes files into an export's staging area on the stick.
-const CRATES: &[&str] = &["rbl-export", "rbl-onelibrary", "rbl-audio", "rbl-pdb", "rbl-anlz", "rbl-core"];
+const CRATES: &[&str] = &["rbl-export", "rbl-onelibrary", "rbl-audio", "rbl-pdb", "rb-anlz", "rbl-core"];
 
 fn rust_files(dir: &Path, out: &mut Vec<std::path::PathBuf>) {
     for entry in std::fs::read_dir(dir).unwrap() {

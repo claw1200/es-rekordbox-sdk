@@ -3,7 +3,7 @@
 
 use std::fmt;
 
-use rbl_anlz::{Anlz, Section};
+use crate::{Anlz, Section};
 
 use crate::decode::{be16, be32};
 use crate::PHRASE_TAG;
@@ -202,6 +202,24 @@ fn mood_code(mood: Mood) -> u16 {
     }
 }
 
+/// `section` masked as rekordbox masks a phrase tag on a stick. A tag that is already masked, or isn't a
+/// phrase tag, comes back unchanged.
+#[must_use]
+pub fn masked_for_export(section: &Section) -> Section {
+    let plain = section.tag.0 == *PHRASE_TAG
+        && section
+            .header
+            .get(BODY_IN_HEADER..)
+            .is_some_and(|body| read_mood(&[body, &section.payload].concat()).is_some());
+    let Some(phrase_count) = be16(&section.header, ENTRY_COUNT_IN_HEADER).filter(|_| plain) else {
+        return section.clone();
+    };
+    let mut body = [&section.header[BODY_IN_HEADER..], &section.payload].concat();
+    unmask(&mut body, phrase_count);
+    let (header_body, payload) = body.split_at(section.header.len() - BODY_IN_HEADER);
+    Section::new(PHRASE_TAG, [&section.header[..BODY_IN_HEADER], header_body].concat(), payload.to_vec())
+}
+
 /// A `PSSI` tag holding `structure`, unmasked as rekordbox 7 writes into its own library. Phrases
 /// of a kind the mood has no slot for are left out.
 #[must_use]
@@ -287,7 +305,7 @@ mod tests {
     }
 
     fn read(data: Vec<u8>) -> Option<SongStructure> {
-        song_structure(&rbl_anlz::parse(&data).unwrap())
+        song_structure(&crate::parse(&data).unwrap())
     }
 
     fn written_and_read(structure: &SongStructure) -> SongStructure {
@@ -338,20 +356,17 @@ mod tests {
     }
 
     #[test]
-    fn agrees_with_the_reference_reader() {
-        for masked in [false, true] {
-            let data = pssi(1, 513, &festival_anthem(), masked);
-            let reference = rbl_anlz::parse(&data).unwrap().song_structure().unwrap();
-            let ours = read(data).unwrap();
-            let theirs: Vec<(u16, &str, u16)> =
-                reference.phrases.iter().map(|p| (p.beat, p.label, p.fill_in_beat)).collect();
-            let ours: Vec<(u16, String, u16)> =
-                ours.phrases.iter().map(|p| (p.first_beat, p.to_string(), p.fill_in_beat.unwrap_or(0))).collect();
-            assert_eq!(ours.len(), theirs.len());
-            for ((beat, label, fill), (ref_beat, ref_label, ref_fill)) in ours.iter().zip(&theirs) {
-                assert_eq!((beat, label.as_str(), fill), (ref_beat, *ref_label, ref_fill));
-            }
-        }
+    fn export_masking_matches_rekordbox_6_and_leaves_masked_tags_alone() {
+        let plain = phrase_section(pssi(1, 513, &festival_anthem(), false));
+        let masked = masked_for_export(&plain);
+        assert_eq!(analysis_file(masked.clone()), pssi(1, 513, &festival_anthem(), true));
+        assert_eq!(masked_for_export(&masked), masked);
+        let other = Section::new(b"PQTZ", vec![0; 12], vec![1, 2, 3]);
+        assert_eq!(masked_for_export(&other), other);
+    }
+
+    fn phrase_section(file: Vec<u8>) -> Section {
+        crate::parse(&file).unwrap().sections.remove(0)
     }
 
     #[test]

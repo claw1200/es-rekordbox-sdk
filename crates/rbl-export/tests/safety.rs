@@ -44,7 +44,7 @@ fn track(root: &Path, id: u64) -> SourceTrack {
         album: "Album".into(),
         analysis: vec![(
             "DAT".into(),
-            rbl_anlz::AnlzBuilder::new().path("/original.mp3").finish(),
+            rb_anlz::AnlzBuilder::new().path("/original.mp3").finish(),
         )],
         ..Default::default()
     }
@@ -365,7 +365,7 @@ fn same_size_artwork_change_and_removed_analysis_extension_are_published() {
     t.artwork = Some(artwork.clone());
     t.analysis.push((
         "EXT".into(),
-        rbl_anlz::AnlzBuilder::new().path("/original.mp3").finish(),
+        rb_anlz::AnlzBuilder::new().path("/original.mp3").finish(),
     ));
     sync(usb.path(), std::slice::from_ref(&t), &[]).unwrap();
     let m = Manifest::load(usb.path()).unwrap();

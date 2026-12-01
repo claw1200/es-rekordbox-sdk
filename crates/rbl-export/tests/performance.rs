@@ -17,11 +17,11 @@ fn incremental_sync_operation_budgets() {
             std::fs::write(&path, vec![i as u8; 8192]).unwrap();
             let analysis = source.path().join(format!("{i}/ANLZ0000.DAT"));
             std::fs::create_dir_all(analysis.parent().unwrap()).unwrap();
-            let mut dat = rbl_anlz::AnlzBuilder::new();
-            let beats: Vec<_> = (0..360).map(|n| rbl_anlz::Beat { beat_number: n as u16 % 4 + 1, tempo_x100: 12000, time_ms: n * 500 }).collect();
+            let mut dat = rb_anlz::AnlzBuilder::new();
+            let beats: Vec<_> = (0..360).map(|n| rb_anlz::Beat { beat_number: n as u16 % 4 + 1, tempo_x100: 12000, time_ms: n * 500 }).collect();
             dat.path("/source.mp3").beat_grid(&beats).waveform_preview(b"PWAV", &vec![12; 1200]);
             std::fs::write(&analysis, dat.finish()).unwrap();
-            for ext in ["EXT", "2EX"] { std::fs::write(analysis.with_extension(ext), rbl_anlz::AnlzBuilder::new().path("/source.mp3").finish()).unwrap(); }
+            for ext in ["EXT", "2EX"] { std::fs::write(analysis.with_extension(ext), rb_anlz::AnlzBuilder::new().path("/source.mp3").finish()).unwrap(); }
             tracks.push(SourceTrack { id: i as u64 + 1, source_path: path, analysis_source: Some(analysis),
                 title: format!("Track {i}"), artist: "Fixture".into(), album: format!("Album {}", i / 20), duration_sec: 180, ..Default::default() });
         }

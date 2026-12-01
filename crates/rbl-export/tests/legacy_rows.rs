@@ -61,7 +61,7 @@ fn track(dir: &Path, n: u64) -> SourceTrack {
         bpm_x100: 12_800,
         duration_sec: 300,
         date_added: "2026-09-06".into(),
-        analysis: vec![("DAT".into(), rbl_anlz::AnlzBuilder::new().path("/x.mp3").finish())],
+        analysis: vec![("DAT".into(), rb_anlz::AnlzBuilder::new().path("/x.mp3").finish())],
         ..SourceTrack::default()
     }
 }

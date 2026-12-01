@@ -236,7 +236,7 @@ fn differing_ids_preserve_folders_membership_and_unchecked_playlists() {
                     title: format!("Track {id}"),
                     analysis: vec![(
                         "DAT".into(),
-                        rbl_anlz::AnlzBuilder::new().path("/x.mp3").finish(),
+                        rb_anlz::AnlzBuilder::new().path("/x.mp3").finish(),
                     )],
                     ..Default::default()
                 }

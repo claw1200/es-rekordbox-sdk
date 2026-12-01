@@ -39,7 +39,7 @@ fn library_track(src: &Path, id: u64) -> SourceTrack {
         artist: "Artist".into(),
         album: "Album".into(),
         duration_sec: 60,
-        analysis: vec![("DAT".into(), rbl_anlz::AnlzBuilder::new().path("/x").finish())],
+        analysis: vec![("DAT".into(), rb_anlz::AnlzBuilder::new().path("/x").finish())],
         ..Default::default()
     }
 }
@@ -54,7 +54,7 @@ fn other_writers_copy(dest: &Path, track: &SourceTrack) -> SourceTrack {
     std::fs::copy(&track.source_path, &file).unwrap();
     let anlz = dest.join(analysis_dir.trim_start_matches('/'));
     std::fs::create_dir_all(&anlz).unwrap();
-    std::fs::write(anlz.join("ANLZ0000.DAT"), rbl_anlz::AnlzBuilder::new().path(&audio).finish()).unwrap();
+    std::fs::write(anlz.join("ANLZ0000.DAT"), rb_anlz::AnlzBuilder::new().path(&audio).finish()).unwrap();
     SourceTrack {
         source_path: file,
         title: track.title.clone(),

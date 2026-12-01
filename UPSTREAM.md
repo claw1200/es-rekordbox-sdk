@@ -8,34 +8,38 @@ Copyright (c) 2026 Chris Le. Licensed under GPL-2.0-or-later. See
 `es-usb` is the command the app runs. It reads one JSON job and
 calls the source-record API `rb_usb::export`.
 
-## Upstream Baseline
+## Origin And Ownership
 
-The imported sources are rbxport 1.9.0 at
-`7fb4dad3f88a2cc0cecec0e718b4dde408fd7448`. `upstream-sources.json` records the source,
-runtime crates, test-only support crates and downstream differences. The old
-snapshot's exact upstream revision is unknown; its workspace version was not
-reliable provenance.
+The `rbl-*` crates began as rbxport 1.9.0 at
+`7fb4dad3f88a2cc0cecec0e718b4dde408fd7448`, then the [rbxport repository](https://github.com/chrisle/rbxport).
+They have been modified throughout and are not kept in step with upstream: rbxport mixes
+its application into these crates, and this SDK draws its own boundary. They are being
+folded into the `rb-*` crates (see `native/SDK_PLAN.md` in Export Studio, Phase 8). The
+copyright notices, `licenses/rbxport` and GPL obligations stay with the code whatever
+it is renamed to.
 
-Imported fixtures and tests are retained. Extracted source locations are recorded
-in `fileRelocations`; deliberate edits are recorded with upstream and local
-SHA-256 values in `derivedFiles`.
-`rbl-db`, `rbl-index`, `rbl-analysis` and `rbl-devices` support upstream tests and
-examples; they are not dependencies of the shipped helper. They are not a second
-application database implementation to adopt during SDK extraction.
+Upstream is a reference, not a dependency. When rbxport fixes something the SDK needs,
+port that change with a test and name the upstream commit in the commit message and
+below. Ported so far:
 
-The exporter preserves Export Studio's
-`.exportstudio-publication` journal and `exportstudio` manifest/recovery paths,
-including their tests. This keeps existing USB ownership and recovery records
-usable without adopting rbxport's separate manifest. The manifest remains version
-3 and records accepted review decisions inside the recoverable publication;
-readers continue to accept versions 1 and 2.
+- 2bb828d6, 96a59b94, e9b68ab7 (#619): `export.pdb` types 17 and 18 hold the browse
+  categories and sorts, written from the stick's settings.
+- 33f66970, 23b948eb, 0346919f, 024ce470: read the legacy `.DAT` cue list (`PCOB`) for
+  a track without an `.EXT`, honouring its declared count; the `library_kind` of
+  bbd8a4d9.
+- 6b3dda25, 0a0b5a13: an uncoloured hot cue gets its slot's default colour in every
+  slot from A to P, and an uncoloured hot loop gets orange. Export Studio draws
+  with the same rule.
 
-All imported crates now live in `native/crates` beside the application crates.
-Their original names and version 1.9.0 are retained. Each imported manifest pins
-its version explicitly because the native workspace's application version is
-0.1.0. Dependency and lint inheritance is provided by `native/Cargo.toml`.
-`native/Cargo.lock` is the single lockfile; `es-device` uses sibling format crates.
-The helper and addon build from the same workspace.
+Until 2026-12-01 a checksum audit (`check-upstream.mjs`, `upstream-sources.json`)
+held unchanged files byte-identical to that commit and recorded each deliberate
+change. Git history keeps that record. The crates that only supported rbxport's tests
+(`rbl-db`, `rbl-index`, `rbl-analysis`, `rbl-devices`) were removed then.
+
+The exporter keeps Export Studio's `.exportstudio-publication` journal and
+`exportstudio` manifest and recovery paths, so existing USB ownership and recovery
+records stay usable. The manifest is version 3 and records accepted review decisions
+inside the recoverable publication; readers still accept versions 1 and 2.
 
 ## SDK Extraction
 
@@ -58,25 +62,9 @@ and recovery requests. The export engine no longer searches the host for setting
 `rb-usb::Options` supplies the directory explicitly, and settings are staged in
 the recoverable publication instead of copied afterward.
 
-`rbl-anlz` is the only ANLZ codec: it parses and renders files, beat grids and cue
-lists. `rb-anlz` builds on it with file location, waveform interpretation, waveform
-tags from Export Studio's analysis, `PSSI` reading and writing, and the timeline
-shift. Before the old `rb-anlz` parser was removed, both read 3,005 files of a real
-library with no differences, and every write produced the same bytes as before.
-
-To audit a refresh, check out the recorded upstream commit separately and run:
-
-```sh
-node check-upstream.mjs /path/to/rbxport
-```
-
-The checker compares unchanged imported files against that checkout, applying
-the documented namespace mapping and explicit manifest versions. Moved files are
-checked at their recorded paths; deliberately derived files require
-their recorded upstream and local checksums. It also verifies the retained
-license texts. Refresh mapped components deliberately, retain
-their test assets and licenses, and update the recorded commit only after the
-full test gate passes. Do not copy upstream files over application-owned `es-usb`.
+`rb-anlz` is the only ANLZ codec. It absorbed rbxport's `rbl-anlz` on 2026-12-01; before
+the old `rb-anlz` parser was removed, both read 3,005 files of a real library with no
+differences, and every write produced the same bytes as before.
 
 ## Job and Sync Contract
 
@@ -100,15 +88,11 @@ reconciliation.
 From the repository root, run the standard SDK checks:
 
 ```sh
-cargo test --workspace --locked --exclude rbl-analysis --exclude rbl-db --exclude rbl-devices --exclude rbl-index
+cargo test --workspace --locked
 node check-layers.mjs
-node check-upstream.mjs /path/to/rbxport
 ```
 
-The four test-support crates remain workspace members because imported tests and
-examples use their fixtures and helper implementations. They are not user-facing
-SDK capabilities, and their standalone suites are excluded from this gate. The
-SDK tests do not require the Export Studio helper. The layer gate ensures
+The SDK tests do not require the Export Studio helper. The layer gate ensures
 SDK crates cannot depend on app crates at runtime, the model has no I/O
 dependencies, and USB export cannot depend on master-library implementations.
 Fixtures, filesystem checks, emulator results and physical-device compatibility

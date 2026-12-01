@@ -10,8 +10,8 @@
 
 mod common;
 
-use rbl_anlz::cues::ExportCue;
-use rbl_anlz::{Anlz, AnlzBuilder, Beat};
+use rb_anlz::cues::ExportCue;
+use rb_anlz::{Anlz, AnlzBuilder, Beat};
 use rb_model::conflict::{ConflictKind, Decisions, Resolution, Severity};
 use rbl_export::{export_cancellable, export_full, verify, ExportOptions, Manifest, SourcePlaylist, SourceTrack, SyncSource};
 use std::path::{Path, PathBuf};
@@ -109,11 +109,11 @@ fn edit_on_player(path: &Path, cues: Option<&[ExportCue]>, grid: Option<&[Beat]>
     let mut anlz = Anlz::read(path).unwrap();
     if let Some(cues) = cues {
         anlz.sections.retain(|s| !s.is_cue_list());
-        anlz.sections.extend(rbl_anlz::cues::sections(cues, extended));
+        anlz.sections.extend(rb_anlz::cues::sections(cues, extended));
     }
     if let Some(grid) = grid {
         anlz.sections.retain(|s| s.as_beat_grid().is_none());
-        anlz.sections.push(rbl_anlz::write::beat_grid_section(grid));
+        anlz.sections.push(rb_anlz::write::beat_grid_section(grid));
     }
     std::fs::write(path, anlz.to_bytes()).unwrap();
 }
@@ -127,7 +127,7 @@ fn player_cues() -> Vec<ExportCue> {
 fn has_cues(path: &Path, cues: &[ExportCue]) -> bool {
     let extended = path.extension().is_some_and(|e| e == "EXT");
     let lists: Vec<_> = Anlz::read(path).unwrap().sections.into_iter().filter(|s| s.is_cue_list()).collect();
-    lists == rbl_anlz::cues::sections(cues, extended)
+    lists == rb_anlz::cues::sections(cues, extended)
 }
 
 fn cue_times(anlz: &Anlz) -> Vec<u32> {

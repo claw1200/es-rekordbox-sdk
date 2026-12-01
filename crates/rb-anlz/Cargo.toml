@@ -1,12 +1,16 @@
 [package]
 name = "rb-anlz"
-description = "rekordbox analysis files (ANLZ .DAT, .EXT, .2EX): locating and reading their tags."
+description = "rekordbox analysis files (ANLZ .DAT, .EXT, .2EX): reading, writing and locating them."
 edition.workspace = true
 version.workspace = true
 publish.workspace = true
 
 [dependencies]
-rbl-anlz = { path = "../rbl-anlz" }
+rbl-core = { path = "../rbl-core" }
+serde = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }
 
 [dev-dependencies]
+dirs = "5"
 tempfile = "3"

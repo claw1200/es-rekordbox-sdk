@@ -18,7 +18,7 @@ tempfile = "3"
 rbl-core = { path = "../rbl-core" }
 rbl-pdb = { path = "../rbl-pdb" }
 rbl-onelibrary = { path = "../rbl-onelibrary" }
-rbl-anlz = { path = "../rbl-anlz" }
+rb-anlz = { path = "../rb-anlz" }
 rb-model = { path = "../rb-model" }
 serde = { workspace = true }
 serde_json = { workspace = true }
@@ -28,11 +28,8 @@ tracing = { workspace = true }
 [dev-dependencies]
 rusqlite = { version = "0.40", features = ["bundled-sqlcipher-vendored-openssl"] }
 tempfile = "3"
-rbl-anlz = { path = "../rbl-anlz" }
-rbl-db = { path = "../rbl-db" }
-rbl-index = { path = "../rbl-index" }
+rb-anlz = { path = "../rb-anlz" }
 rbl-audio = { path = "../rbl-audio" }
-rbl-analysis = { path = "../rbl-analysis" }
 rbl-onelibrary = { path = "../rbl-onelibrary" }
 
 # `statfs`, for the type of a mounted test volume (`tests/removable_media.rs`).

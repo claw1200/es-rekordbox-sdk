@@ -236,8 +236,8 @@ fn tracks(src: &Path) -> Vec<SourceTrack> {
                 artist: artists[i].into(),
                 album: "Album".into(),
                 analysis: vec![
-                    ("DAT".into(), rbl_anlz::AnlzBuilder::new().path("/x.mp3").finish()),
-                    ("EXT".into(), rbl_anlz::AnlzBuilder::new().path("/x.mp3").finish()),
+                    ("DAT".into(), rb_anlz::AnlzBuilder::new().path("/x.mp3").finish()),
+                    ("EXT".into(), rb_anlz::AnlzBuilder::new().path("/x.mp3").finish()),
                 ],
                 ..Default::default()
             }

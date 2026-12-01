@@ -27,7 +27,7 @@ function runtimeDependencies(name, visited = new Set()) {
   }
   return visited;
 }
-for (const name of ["rb-library", "rbl-db", "rbl-index"]) {
+for (const name of ["rb-library"]) {
   if (runtimeDependencies("rb-usb").has(name))
     throw new Error(
       `USB service depends on master-library implementation ${name}`,

@@ -200,7 +200,7 @@ fn removed_track_cue_edits_require_and_accept_explicit_discard() {
         id: 42,
         source_path: audio_one,
         title: "One".into(),
-        analysis: vec![("DAT".into(), rbl_anlz::AnlzBuilder::new().path("/one.mp3").finish())],
+        analysis: vec![("DAT".into(), rb_anlz::AnlzBuilder::new().path("/one.mp3").finish())],
         ..Default::default()
     };
     let track_two = SourceTrack { id: 43, source_path: audio_two, title: "Two".into(), ..Default::default() };

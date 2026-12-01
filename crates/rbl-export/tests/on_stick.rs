@@ -24,7 +24,7 @@ fn track(path: &Path, id: u64, title: &str, artist: &str, byte: u8) -> SourceTra
         bpm_x100: 12_800,
         duration_sec: 300,
         date_added: "2026-10-08".into(),
-        analysis: vec![("DAT".into(), rbl_anlz::AnlzBuilder::new().path("/x.mp3").finish())],
+        analysis: vec![("DAT".into(), rb_anlz::AnlzBuilder::new().path("/x.mp3").finish())],
         ..SourceTrack::default()
     }
 }

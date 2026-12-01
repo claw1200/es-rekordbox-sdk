@@ -23,7 +23,7 @@ fn track(dir: &std::path::Path, n: u32, title: &str, artist: &str) -> SourceTrac
         duration_sec: 300,
         rating: 4,
         date_added: "2026-09-06".into(),
-        analysis: vec![("DAT".into(), rbl_anlz::AnlzBuilder::new().path("/x.mp3").finish())],
+        analysis: vec![("DAT".into(), rb_anlz::AnlzBuilder::new().path("/x.mp3").finish())],
         ..SourceTrack::default()
     }
 }
@@ -281,7 +281,7 @@ fn analysis_files_land_where_the_database_says_they_do() {
     let on_disk = dest.path().join(analyze.trim_start_matches('/'));
     assert!(on_disk.is_file(), "the database points at {analyze}, which does not exist");
     // And it must still be a valid analysis file.
-    let analysis = rbl_anlz::parse(&std::fs::read(&on_disk).unwrap()).unwrap();
+    let analysis = rb_anlz::parse(&std::fs::read(&on_disk).unwrap()).unwrap();
     assert!(analysis.section(b"PVBR").is_some(), "an export repairs pre-RBX-18 DAT files");
     assert_eq!(analysis.sections.iter().filter(|section| section.tag == rbl_core::FourCc::new(b"PPTH")).count(), 1);
 }
@@ -680,8 +680,8 @@ fn compatibility_conversion_reuses_outputs_updates_paths_and_can_be_disabled() {
     let source = src.path().join("source.flac");
     let original = include_bytes!("../../rbl-audio/tests/fixtures/stereo-96k.flac");
     std::fs::write(&source, original).unwrap();
-    let beats = vec![rbl_anlz::Beat { beat_number: 1, tempo_x100: 12800, time_ms: 75 }];
-    let mut builder = rbl_anlz::AnlzBuilder::new();
+    let beats = vec![rb_anlz::Beat { beat_number: 1, tempo_x100: 12800, time_ms: 75 }];
+    let mut builder = rb_anlz::AnlzBuilder::new();
     builder.path("/original.flac").beat_grid(&beats);
     let tracks = vec![SourceTrack {
         id: 71, source_path: source.clone(), title: "Conversion".into(), artist: "Test".into(),
@@ -708,7 +708,7 @@ fn compatibility_conversion_reuses_outputs_updates_paths_and_can_be_disabled() {
         assert_eq!(audio.extension().unwrap(), ext);
         assert!(audio.is_file());
         if let Some(old) = previous_audio.replace(audio.clone()) { assert!(!old.exists()); }
-        let anlz = rbl_anlz::Anlz::read(&dest.path().join(entry.anlz_dir.trim_start_matches('/')).join("ANLZ0000.DAT")).unwrap();
+        let anlz = rb_anlz::Anlz::read(&dest.path().join(entry.anlz_dir.trim_start_matches('/')).join("ANLZ0000.DAT")).unwrap();
         assert_eq!(anlz.beat_grid().unwrap(), beats);
         if compatibility.is_some() { assert_eq!(anlz.path().as_deref(), Some(entry.audio.as_str())); }
         let pdb_bytes = std::fs::read(dest.path().join("PIONEER/rekordbox/export.pdb")).unwrap();
@@ -768,7 +768,7 @@ fn compatibility_does_not_reencode_already_compatible_audio() {
 
 #[test]
 fn exports_cues_metadata_and_all_companions_and_repairs_a_missing_ext() {
-    use rbl_anlz::cues::ExportCue;
+    use rb_anlz::cues::ExportCue;
     let src = tempfile::tempdir().unwrap();
     let dest = common::stick();
     let mut t = track(src.path(), 1, "Complete", "Artist");
@@ -782,12 +782,12 @@ fn exports_cues_metadata_and_all_companions_and_repairs_a_missing_ext() {
         ExportCue { kind: 5, time_ms: 2000, ..Default::default() },
         ExportCue { time_ms: 3000, loop_time_ms: Some(5000), ..Default::default() },
     ]);
-    let dat = rbl_anlz::AnlzBuilder::new().path("?/library.mp3")
-        .beat_grid(&[rbl_anlz::Beat {beat_number:1,tempo_x100:12800,time_ms:0}])
+    let dat = rb_anlz::AnlzBuilder::new().path("?/library.mp3")
+        .beat_grid(&[rb_anlz::Beat {beat_number:1,tempo_x100:12800,time_ms:0}])
         .raw(rbl_core::FourCc::new(b"PWAV"), vec![0;8], vec![1,2,3]).finish();
-    let ext = rbl_anlz::AnlzBuilder::new().path("?/library.mp3")
+    let ext = rb_anlz::AnlzBuilder::new().path("?/library.mp3")
         .raw(rbl_core::FourCc::new(b"PWV3"), vec![0;12], vec![4,5,6]).finish();
-    t.analysis = vec![("DAT".into(),dat),("EXT".into(),ext),("2EX".into(),rbl_anlz::AnlzBuilder::new().path("?/library.mp3").finish())];
+    t.analysis = vec![("DAT".into(),dat),("EXT".into(),ext),("2EX".into(),rb_anlz::AnlzBuilder::new().path("?/library.mp3").finish())];
     export(dest.path(), &[t.clone()], &[]).unwrap();
     let check = verify(dest.path()).unwrap();
     assert!(check.is_ok(), "{:?}", check.errors);
@@ -795,7 +795,7 @@ fn exports_cues_metadata_and_all_companions_and_repairs_a_missing_ext() {
     let manifest = rbl_export::Manifest::load(dest.path()).unwrap();
     let saved = &manifest.tracks[0];
     let ext = dest.path().join(saved.anlz_dir.trim_start_matches('/')).join("ANLZ0000.EXT");
-    let parsed = rbl_anlz::Anlz::read(&ext).unwrap();
+    let parsed = rb_anlz::Anlz::read(&ext).unwrap();
     assert_eq!(parsed.path().as_deref(),Some(saved.audio.as_str()));
     assert_eq!(parsed.waveform(b"PWV3").unwrap().1, &[4,5,6]);
     let db = rbl_onelibrary::ExportLibrary::open_read_only(&dest.path().join("PIONEER/rekordbox/exportLibrary.db")).unwrap();
@@ -836,8 +836,8 @@ fn an_export_brings_an_old_pwv2_into_the_range_players_accept() {
     let src = tempfile::tempdir().unwrap();
     let dest = common::stick();
     let mut t = track(src.path(), 1, "Old Analysis", "Artist");
-    let dat = rbl_anlz::AnlzBuilder::new().path("?/library.mp3")
-        .beat_grid(&[rbl_anlz::Beat { beat_number: 1, tempo_x100: 12800, time_ms: 0 }])
+    let dat = rb_anlz::AnlzBuilder::new().path("?/library.mp3")
+        .beat_grid(&[rb_anlz::Beat { beat_number: 1, tempo_x100: 12800, time_ms: 0 }])
         .waveform_preview(b"PWAV", &[0xa2, 0xe5, 0x03, 0x20])
         .waveform_preview(b"PWV2", &[0x48, 0xef, 0x00, 0x0f])
         .finish();
@@ -845,7 +845,7 @@ fn an_export_brings_an_old_pwv2_into_the_range_players_accept() {
     export(dest.path(), &[t], &[]).unwrap();
     let manifest = rbl_export::Manifest::load(dest.path()).unwrap();
     let saved = dest.path().join(manifest.tracks[0].anlz_dir.trim_start_matches('/')).join("ANLZ0000.DAT");
-    let parsed = rbl_anlz::Anlz::read(&saved).unwrap();
+    let parsed = rb_anlz::Anlz::read(&saved).unwrap();
     assert_eq!(parsed.waveform(b"PWV2").unwrap().1, &[8, 15, 1, 15]);
     assert_eq!(parsed.waveform(b"PWAV").unwrap().1, &[0xa2, 0xe5, 0x03, 0x22]);
 }
